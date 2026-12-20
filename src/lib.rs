@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-Unknown
+// SPDX-License-Identifier: MPL-2.0
 //! Configure System — Bwliss's declarative preferences model.
 //!
 //! The library exposes the layered settings sources (`LookConfig`), atomic

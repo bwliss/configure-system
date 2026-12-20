@@ -1,5 +1,5 @@
 //! Additional declarative Configure System pages (Lucid parity).
-// SPDX-License-Identifier: LicenseRef-Unknown
+// SPDX-License-Identifier: MPL-2.0
 
 use crate::prefs_schema::{
     PrefChoice, PrefControl, PrefGate, PrefPage, PrefRow, PrefSection,

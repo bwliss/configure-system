@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-Unknown
+// SPDX-License-Identifier: MPL-2.0
 //! Command-line Configure System: inspect/edit preferences and render a page
 //! preview to PNG using Glint.
 

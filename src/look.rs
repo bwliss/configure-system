@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-Unknown
+// SPDX-License-Identifier: MPL-2.0
 //! Bounded, read-only Lucid appearance settings used by the Bwliss shell.
 
 use std::env;

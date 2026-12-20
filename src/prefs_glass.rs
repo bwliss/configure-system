@@ -1,5 +1,5 @@
 //! Pure Glass-page helpers shared by the Configure System UI and tests.
-// SPDX-License-Identifier: LicenseRef-Unknown
+// SPDX-License-Identifier: MPL-2.0
 
 /// One application in the per-app Glass catalogue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

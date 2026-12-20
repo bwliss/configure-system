@@ -1,0 +1,30 @@
+Copyright (c) 2026 buwryy
+
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+## Provenance and extraction status
+
+Configure System was extracted from the Bwliss shell in a single commit
+(`Extract Configure System preferences model and standalone CLI`,
+2026-12-20). This extraction is partial: this repository owns the
+preferences model, persistence and standalone CLI/preview, but the
+integrated Configure System window still lives in the Bwliss shell, and
+both read and write the same preferences file
+(`$XDG_CONFIG_HOME/bwliss/preferences.json`). This notice does not claim
+that extraction is complete or that the two codebases are independent.
+
+The extracted code is buwryy's own work. It reads Lucid preference files
+at run time (`src/look.rs`) and reproduces Lucid Glass catalogue values
+(app identifiers and surface weights, `src/prefs_glass.rs`) observed from
+the Lucid configuration; no Lucid source code is vendored here, and any
+upstream rights in that observed data are not claimed by this notice.
+
+## Dependencies
+
+No third-party source code is vendored in this repository. The
+`configure_system` library depends on sibling `libglint` (Apache-2.0 for
+buwryy's original code, with GPL-3.0-or-later components — see that
+repository's `NOTICE`) and on external crates (`serde`, `serde_json`,
+`fontdb`) under their own upstream licenses.

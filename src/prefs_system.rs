@@ -1,5 +1,5 @@
 //! Safe, non-panicking readers and command adapters for system-info settings pages.
-// SPDX-License-Identifier: LicenseRef-Unknown
+// SPDX-License-Identifier: MPL-2.0
 
 use std::fs::File;
 use std::io::Read;

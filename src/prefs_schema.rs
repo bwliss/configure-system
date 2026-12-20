@@ -1,5 +1,5 @@
 //! Declarative Configure System controls backed by Bwliss look preferences.
-// SPDX-License-Identifier: LicenseRef-Unknown
+// SPDX-License-Identifier: MPL-2.0
 
 use serde_json::{Map, Value};
 
