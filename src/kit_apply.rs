@@ -1330,6 +1330,14 @@ pub fn render_overrides(
         body.push("    kit.cursor(theme=str(_cursor.get(\"theme\", \"\")), size=int(_cursor.get(\"size\", 24)))".to_owned());
     }
 
+    // The startup loading overlay fades with per-pixel alpha into the
+    // live desktop; without this rule KitWM treats that translucent
+    // full-screen layer as glass and blurs the whole screen behind it.
+    body.push(
+        "    kit.layer_rule(namespace=\"bwliss-loading\", layer=\"overlay\", blur=False)"
+            .to_owned(),
+    );
+
     // Tap-Super release binding, emitted last so it wins release
     // lookup (last definition wins, like press bindings).
     if let Some(enabled) = extra_bool(extra, "keybindsSuperLauncher") {
