@@ -91,12 +91,17 @@ fn collect_rows(page: &configure_system::prefs_schema::PrefPage) -> Vec<PreviewR
         for row in section.rows {
             let enabled =
                 configure_system::prefs_schema::gate_open_with(&look, &prefs.extra, row.gate);
-            let value = match row.control.current_with(&look, &prefs.extra) {
-                configure_system::prefs_schema::CurrentValue::Bool(v) => {
-                    if v { "On" } else { "Off" }.to_owned()
+            let value = match row.control {
+                configure_system::prefs_schema::PrefControl::Action { label, .. } => {
+                    label.to_owned()
                 }
-                configure_system::prefs_schema::CurrentValue::Choice(v) => v,
-                configure_system::prefs_schema::CurrentValue::Number(v) => format!("{v}"),
+                control => match control.current_with(&look, &prefs.extra) {
+                    configure_system::prefs_schema::CurrentValue::Bool(v) => {
+                        if v { "On" } else { "Off" }.to_owned()
+                    }
+                    configure_system::prefs_schema::CurrentValue::Choice(v) => v,
+                    configure_system::prefs_schema::CurrentValue::Number(v) => format!("{v}"),
+                },
             };
             rows.push(PreviewRow {
                 title: row.title.to_owned(),
@@ -114,8 +119,19 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
         configure_system::page_by_slug(slug).ok_or_else(|| format!("unknown page `{slug}`"))?;
     let rows = collect_rows(page);
     let width = 780u32;
-    let row_h = 60.0_f32;
-    let height = (176.0 + rows.len() as f32 * row_h + 48.0).max(420.0) as u32;
+    let row_gap = 6.0_f32;
+    let row_heights: Vec<f32> = rows
+        .iter()
+        .map(|row| {
+            if row.description.is_empty() {
+                46.0
+            } else {
+                54.0
+            }
+        })
+        .collect();
+    let rows_h: f32 = row_heights.iter().map(|h| h + row_gap).sum::<f32>() - row_gap;
+    let height = (176.0 + rows_h.max(0.0) + 48.0).max(420.0) as u32;
     let theme = ThemePalette::default();
     let mut scene = Scene::new(widgets::rgba(theme.surface_dim, 1.0));
     let margin = 32.0;
@@ -152,17 +168,17 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
     let card = Rect::new(margin, 104.0, content_w, height as f32 - 104.0 - 28.0);
     widgets::card_with_elevation(&mut scene, card, &theme, Elevation::Low);
     let inner = Insets::all(18.0).inset(card);
-    let heights = vec![row_h - 6.0; rows.len()];
-    let rects = if heights.is_empty() {
-        Vec::new()
-    } else {
-        glint::layout::space_between_column(inner, &heights, 6.0)
-    };
+    let mut y = inner.y;
+    let mut rects = Vec::with_capacity(rows.len());
+    for h in &row_heights {
+        rects.push(Rect::new(inner.x, y, inner.w, *h));
+        y += *h + row_gap;
+    }
     for (index, (row, rect)) in rows.iter().zip(rects.iter()).enumerate() {
         if index > 0 {
             scene.rect(
                 rect.x,
-                rect.y - 3.0,
+                rect.y - row_gap * 0.5,
                 rect.w,
                 1.0,
                 widgets::rgba(theme.outline_variant, 0.35),
@@ -171,33 +187,35 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
         let active = row.enabled;
         let text_alpha = if active { 1.0 } else { 0.45 };
         let title_size = 14.0;
+        let title_y = if row.description.is_empty() {
+            rect.cy() - title_size * 0.66
+        } else {
+            rect.y + 6.0
+        };
         scene.text(
             rect.x + 8.0,
-            rect.y + 8.0,
+            title_y,
             &row.title,
             title_size,
             TypeRole::TitleSmall.weight(),
             widgets::rgba(theme.on_surface, text_alpha),
             FontFamily::Sans,
         );
-        let description = if row.description.is_empty() {
-            "No description".to_owned()
-        } else {
-            row.description.clone()
-        };
-        scene.text(
-            rect.x + 8.0,
-            rect.y + 28.0,
-            truncate_to_width(&description, 11.0, content_w - 180.0),
-            11.0,
-            TypeRole::BodyMedium.weight(),
-            widgets::rgba(theme.on_surface_variant, text_alpha * 0.9),
-            FontFamily::Sans,
-        );
+        if !row.description.is_empty() {
+            scene.text(
+                rect.x + 8.0,
+                rect.y + 26.0,
+                truncate_to_width(&row.description, 11.0, content_w - 180.0),
+                11.0,
+                TypeRole::BodyMedium.weight(),
+                widgets::rgba(theme.on_surface_variant, text_alpha * 0.9),
+                FontFamily::Sans,
+            );
+        }
         let control_w = 108.0;
         let control = Rect::new(
             rect.right() - control_w - 6.0,
-            rect.y + 8.0,
+            rect.cy() - 15.0,
             control_w,
             30.0,
         );

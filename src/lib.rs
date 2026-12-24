@@ -69,7 +69,7 @@ pub fn get_value(key: &str) -> Result<Value, String> {
     if let Some((control, _)) = control_for_key(key) {
         return Ok(control.encode(&control.current_with(&look, &prefs.extra)));
     }
-    if key == "compact_bar" || key == "logo_color" {
+    if key == "logo_color" {
         let value = serde_json::to_value(&prefs).map_err(|err| err.to_string())?;
         return Ok(value.get(key).cloned().unwrap_or(Value::Null));
     }
@@ -111,9 +111,6 @@ pub fn set_value(key: &str, value: Value) -> Result<(), String> {
         None => value,
     };
     match key {
-        "compact_bar" | "compactBar" => {
-            prefs.compact_bar = value.as_bool().unwrap_or(false);
-        }
         "logo_color" => {
             prefs.logo_color = serde_json::from_value(value.clone())
                 .map_err(|err| format!("invalid logo_color: {err}"))?;

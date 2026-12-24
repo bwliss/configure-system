@@ -12,8 +12,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-const COMPACT_BAR_KEY: &str = "compact_bar";
-const COMPACT_BAR_ALIAS: &str = "compactBar";
 const LOGO_COLOR_KEY: &str = "logo_color";
 const MAX_PREFERENCES_BYTES: usize = 1024 * 1024;
 // Linux open(2) flags. O_NONBLOCK keeps a FIFO from blocking open(2);
@@ -24,8 +22,6 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
-    #[serde(default, alias = "compactBar")]
-    pub compact_bar: bool,
     #[serde(default = "default_logo_color")]
     pub logo_color: crate::theme::LogoColor,
     /// Unknown top-level fields from the file, kept so a save does not drop
@@ -33,11 +29,6 @@ pub struct Preferences {
     #[serde(flatten)]
     #[doc(hidden)]
     pub extra: Map<String, Value>,
-    /// Snapshot of the loaded known value, used by save to merge stale
-    /// snapshots instead of clobbering another caller's deliberate change.
-    #[serde(skip)]
-    #[doc(hidden)]
-    pub compact_bar_baseline: bool,
     #[serde(skip)]
     #[doc(hidden)]
     pub logo_color_baseline: crate::theme::LogoColor,
@@ -57,19 +48,15 @@ fn default_logo_color() -> crate::theme::LogoColor {
 
 impl PartialEq for Preferences {
     fn eq(&self, other: &Self) -> bool {
-        self.compact_bar == other.compact_bar
-            && self.logo_color == other.logo_color
-            && self.extra == other.extra
+        self.logo_color == other.logo_color && self.extra == other.extra
     }
 }
 
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            compact_bar: false,
             logo_color: crate::theme::LogoColor::Accent,
             extra: Map::new(),
-            compact_bar_baseline: false,
             logo_color_baseline: crate::theme::LogoColor::Accent,
             extra_baseline: Map::new(),
             raw_extra: Vec::new(),
@@ -101,10 +88,8 @@ impl Preferences {
         };
         let parsed = parse_preferences(&bytes)?;
         Ok(Self {
-            compact_bar: parsed.compact_bar,
             logo_color: parsed.logo_color,
             extra: parsed.extra.clone(),
-            compact_bar_baseline: parsed.compact_bar,
             logo_color_baseline: parsed.logo_color,
             extra_baseline: parsed.extra,
             raw_extra: parsed
@@ -133,14 +118,9 @@ impl Preferences {
         let lock_path = lock_path_for(parent, file_name);
         let _lock = acquire_save_lock(&lock_path)?;
 
-        let (compact_bar, logo_color, entries) = match read_regular_bounded(path)? {
+        let (logo_color, entries) = match read_regular_bounded(path)? {
             Some(bytes) => {
                 let disk = parse_preferences(&bytes)?;
-                let compact_bar = if self.compact_bar != self.compact_bar_baseline {
-                    self.compact_bar
-                } else {
-                    disk.compact_bar
-                };
                 let logo_color = if self.logo_color != self.logo_color_baseline {
                     self.logo_color
                 } else {
@@ -148,7 +128,7 @@ impl Preferences {
                 };
                 let mut entries = disk.raw_extra;
                 self.apply_extra_changes(&mut entries)?;
-                (compact_bar, logo_color, entries)
+                (logo_color, entries)
             }
             None => {
                 let mut entries = Vec::new();
@@ -171,11 +151,11 @@ impl Preferences {
                     }
                     entries.push(serialize_entry(key, value)?);
                 }
-                (self.compact_bar, self.logo_color, entries)
+                (self.logo_color, entries)
             }
         };
 
-        let bytes = encode_preferences(compact_bar, logo_color, &entries)?;
+        let bytes = encode_preferences(logo_color, &entries)?;
         let (tmp_path, mut file) = create_temp_file(parent)?;
 
         let result = (|| -> io::Result<()> {
@@ -204,14 +184,10 @@ impl Preferences {
         changed
     }
 
-    /// Reset the two first-class preference fields to their shipped defaults.
+    /// Reset the first-class preference fields to their shipped defaults.
     /// Returns true when either value changed.
     pub fn reset_known_defaults(&mut self) -> bool {
         let mut changed = false;
-        if self.compact_bar {
-            self.compact_bar = false;
-            changed = true;
-        }
         let default_logo = default_logo_color();
         if self.logo_color != default_logo {
             self.logo_color = default_logo;
@@ -245,7 +221,6 @@ impl Preferences {
 
 #[derive(Debug)]
 struct ParsedPreferences {
-    compact_bar: bool,
     logo_color: crate::theme::LogoColor,
     extra: Map<String, Value>,
     raw_extra: Vec<RawEntry>,
@@ -273,18 +248,6 @@ fn parse_preferences(bytes: &[u8]) -> io::Result<ParsedPreferences> {
         ));
     };
 
-    let canonical = known_bool(&map, COMPACT_BAR_KEY)?;
-    let alias = known_bool(&map, COMPACT_BAR_ALIAS)?;
-    if let (Some(canonical), Some(alias)) = (canonical, alias) {
-        if canonical != alias {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "preferences JSON has conflicting compact_bar aliases",
-            ));
-        }
-    }
-    let compact_bar = canonical.or(alias).unwrap_or(false);
-
     let logo_color = match map.get(LOGO_COLOR_KEY) {
         Some(value) => {
             serde_json::from_value::<crate::theme::LogoColor>(value.clone()).map_err(|err| {
@@ -298,9 +261,10 @@ fn parse_preferences(bytes: &[u8]) -> io::Result<ParsedPreferences> {
     };
 
     // The known fields live in typed members; everything else is kept.
-    map.remove(COMPACT_BAR_KEY);
-    map.remove(COMPACT_BAR_ALIAS);
     map.remove(LOGO_COLOR_KEY);
+    // Retire the removed compact-bar preference on sight.
+    map.remove("compact_bar");
+    map.remove("compactBar");
 
     let raw_extra = extract_raw_object(bytes)?
         .into_iter()
@@ -308,26 +272,14 @@ fn parse_preferences(bytes: &[u8]) -> io::Result<ParsedPreferences> {
         .collect();
 
     Ok(ParsedPreferences {
-        compact_bar,
         logo_color,
         extra: map,
         raw_extra,
     })
 }
 
-fn known_bool(map: &Map<String, Value>, key: &str) -> io::Result<Option<bool>> {
-    match map.get(key) {
-        Some(Value::Bool(value)) => Ok(Some(*value)),
-        Some(_) => Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("preferences field `{key}` must be a boolean"),
-        )),
-        None => Ok(None),
-    }
-}
-
 fn is_known_key(key: &str) -> bool {
-    key == COMPACT_BAR_KEY || key == COMPACT_BAR_ALIAS || key == LOGO_COLOR_KEY
+    matches!(key, "compact_bar" | "compactBar") || key == LOGO_COLOR_KEY
 }
 
 fn read_regular_bounded(path: &Path) -> io::Result<Option<Vec<u8>>> {
@@ -413,16 +365,13 @@ fn serialize_entry(key: &str, value: &Value) -> io::Result<RawEntry> {
 }
 
 fn encode_preferences(
-    compact_bar: bool,
     logo_color: crate::theme::LogoColor,
     entries: &[RawEntry],
 ) -> io::Result<Vec<u8>> {
     let logo_raw = serde_json::to_vec(&logo_color)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
     let mut out = Vec::new();
-    out.extend_from_slice(b"{\"compact_bar\":");
-    out.extend_from_slice(if compact_bar { b"true" } else { b"false" });
-    out.extend_from_slice(b",\"logo_color\":");
+    out.extend_from_slice(b"{\"logo_color\":");
     out.extend_from_slice(&logo_raw);
     for entry in entries {
         out.push(b',');
@@ -682,7 +631,7 @@ mod tests {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         let prefs = Preferences::load_from(&path).unwrap();
-        assert!(!prefs.compact_bar);
+        assert_eq!(prefs.logo_color, LogoColor::Accent);
         assert!(prefs.extra.is_empty());
         assert!(!path.exists());
         assert!(!path.parent().unwrap().exists());
@@ -693,13 +642,13 @@ mod tests {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         let prefs = Preferences {
-            compact_bar: true,
+            logo_color: LogoColor::Secondary,
             ..Default::default()
         };
         prefs.save_to(&path).unwrap();
 
         let on_disk: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-        assert_eq!(on_disk["compact_bar"], Value::Bool(true));
+        assert_eq!(on_disk["logo_color"], Value::String("secondary".to_owned()));
 
         let loaded = Preferences::load_from(&path).unwrap();
         assert_eq!(loaded, prefs);
@@ -717,15 +666,17 @@ mod tests {
         .unwrap();
 
         let mut prefs = Preferences::load_from(&path).unwrap();
-        assert!(!prefs.compact_bar);
-        prefs.compact_bar = true;
+        prefs
+            .extra
+            .insert("added".to_owned(), Value::String("yes".to_owned()));
         prefs.save_to(&path).unwrap();
 
         let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-        assert_eq!(saved["compact_bar"], Value::Bool(true));
+        assert_eq!(saved["added"], "yes");
         assert_eq!(saved["theme"], "dark");
         assert_eq!(saved["nested"]["a"], serde_json::json!([1, 2, 3]));
         assert_eq!(saved["flag"], Value::Bool(true));
+        assert_eq!(saved["compact_bar"], Value::Null);
 
         // A second save from the reloaded state must not lose them either.
         let reloaded = Preferences::load_from(&path).unwrap();
@@ -743,7 +694,7 @@ mod tests {
         fs::write(&path, seed).unwrap();
 
         let mut prefs = Preferences::load_from(&path).unwrap();
-        prefs.compact_bar = true;
+        prefs.logo_color = LogoColor::Original;
         prefs.save_to(&path).unwrap();
 
         let text = fs::read_to_string(&path).unwrap();
@@ -751,22 +702,22 @@ mod tests {
         assert!(text.contains(r#""exp":1.2300e+100"#));
         assert!(text.contains(r#""nested":{"a":0.1234567890123456789012345}"#));
         assert!(text.contains(r#""\u0074heme":"dark""#));
-        assert!(text.contains(r#""compact_bar":true"#));
+        assert!(!text.contains("compact_bar"));
     }
 
     #[test]
-    fn camel_case_alias_is_read_and_canonicalized() {
+    fn removed_compact_bar_aliases_are_dropped_on_load_and_save() {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, r#"{"compactBar":true,"keep":7}"#).unwrap();
+        fs::write(&path, r#"{"compactBar":true,"compact_bar":true,"keep":7}"#).unwrap();
 
         let prefs = Preferences::load_from(&path).unwrap();
-        assert!(prefs.compact_bar);
+        assert!(prefs.extra.get("keep").is_some());
         prefs.save_to(&path).unwrap();
 
         let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-        assert_eq!(saved["compact_bar"], Value::Bool(true));
+        assert_eq!(saved["compact_bar"], Value::Null);
         assert_eq!(saved["compactBar"], Value::Null);
         assert_eq!(saved["keep"], 7);
     }
@@ -776,17 +727,15 @@ mod tests {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let seed = br#"{"compact_bar":true,"theme":"dark","nested":{"x":1}}"#;
+        let seed = br#"{"theme":"dark","nested":{"x":1}}"#;
         fs::write(&path, seed).unwrap();
 
         let prefs = Preferences::load_from(&path).unwrap();
-        assert!(prefs.compact_bar);
         assert_eq!(prefs.logo_color, LogoColor::Accent);
         assert_eq!(fs::read(&path).unwrap(), seed);
 
         prefs.save_to(&path).unwrap();
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains(r#""compact_bar":true"#));
         assert!(text.contains(r#""logo_color":"accent""#));
         let saved: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(saved["theme"], "dark");
@@ -805,7 +754,6 @@ mod tests {
             (LogoColor::Original, "original"),
         ] {
             let prefs = Preferences {
-                compact_bar: true,
                 logo_color: color,
                 extra: [("keep".to_owned(), Value::from(7))].into_iter().collect(),
                 ..Default::default()
@@ -816,50 +764,8 @@ mod tests {
             assert!(text.contains(&format!(r#""logo_color":"{wire}""#)));
             let loaded = Preferences::load_from(&path).unwrap();
             assert_eq!(loaded.logo_color, color);
-            assert!(loaded.compact_bar);
             assert_eq!(loaded.extra.get("keep"), Some(&Value::from(7)));
         }
-    }
-
-    #[test]
-    fn stale_snapshots_merge_compact_bar_and_logo_color_independently() {
-        let dir = TempDir::new();
-        let path = pref_path(&dir);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-
-        // Order one: compact_bar saves first, stale logo_color saves second.
-        fs::write(
-            &path,
-            r#"{"compact_bar":false,"logo_color":"accent","keep":1}"#,
-        )
-        .unwrap();
-        let mut first = Preferences::load_from(&path).unwrap();
-        let mut second = Preferences::load_from(&path).unwrap();
-        first.compact_bar = true;
-        second.logo_color = LogoColor::Original;
-        first.save_to(&path).unwrap();
-        second.save_to(&path).unwrap();
-        let reloaded = Preferences::load_from(&path).unwrap();
-        assert!(reloaded.compact_bar);
-        assert_eq!(reloaded.logo_color, LogoColor::Original);
-        assert_eq!(reloaded.extra.get("keep"), Some(&Value::from(1)));
-
-        // Order two: logo_color saves first, stale compact_bar saves second.
-        fs::write(
-            &path,
-            r#"{"compact_bar":false,"logo_color":"accent","keep":1}"#,
-        )
-        .unwrap();
-        let mut first = Preferences::load_from(&path).unwrap();
-        let mut second = Preferences::load_from(&path).unwrap();
-        first.logo_color = LogoColor::Secondary;
-        second.compact_bar = true;
-        first.save_to(&path).unwrap();
-        second.save_to(&path).unwrap();
-        let reloaded = Preferences::load_from(&path).unwrap();
-        assert!(reloaded.compact_bar);
-        assert_eq!(reloaded.logo_color, LogoColor::Secondary);
-        assert_eq!(reloaded.extra.get("keep"), Some(&Value::from(1)));
     }
 
     #[test]
@@ -875,10 +781,7 @@ mod tests {
             &b"not json"[..],
             &b"[1,2,3]"[..],
             &b"true"[..],
-            &b"{\"compact_bar\":"[..],
             &[0xff, 0xfe][..],
-            &b"{\"compact_bar\":\"yes\",\"other\":\"ok\"}"[..],
-            &b"{\"compact_bar\":true,\"compactBar\":false}"[..],
             &b"{\"logo_color\":1}"[..],
             &b"{\"logo_color\":true}"[..],
             &b"{\"logo_color\":null}"[..],
@@ -903,11 +806,11 @@ mod tests {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, r#"{"compact_bar":false,"logo_color":"accent"}"#).unwrap();
+        fs::write(&path, r#"{"logo_color":"accent"}"#).unwrap();
         let mut stale = Preferences::load_from(&path).unwrap();
         stale.logo_color = LogoColor::Original;
 
-        let malformed = br#"{"compact_bar":false,"logo_color":"not-a-scheme"}"#;
+        let malformed = br#"{"logo_color":"not-a-scheme"}"#;
         fs::write(&path, malformed).unwrap();
         let err = stale.save_to(&path).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::InvalidData);
@@ -964,7 +867,7 @@ mod tests {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, r#"{"compact_bar":false,"keep":"a"}"#).unwrap();
+        fs::write(&path, r#"{"logo_color":"accent","keep":"a"}"#).unwrap();
 
         let mut first = Preferences::load_from(&path).unwrap();
         let mut second = Preferences::load_from(&path).unwrap();
@@ -978,13 +881,13 @@ mod tests {
             .insert("keep".to_owned(), Value::String("b".to_owned()));
         second.save_to(&path).unwrap();
 
-        // First has a stale snapshot with compact_bar changed; its save must
+        // First has a stale snapshot with a known field changed; its save must
         // keep the other caller's unknown changes.
-        first.compact_bar = true;
+        first.logo_color = LogoColor::Original;
         first.save_to(&path).unwrap();
 
         let reloaded = Preferences::load_from(&path).unwrap();
-        assert!(reloaded.compact_bar);
+        assert_eq!(reloaded.logo_color, LogoColor::Original);
         assert_eq!(reloaded.extra.get("keep"), Some(&Value::String("b".into())));
         assert_eq!(reloaded.extra.get("from_second"), Some(&Value::from(42)));
     }
@@ -994,11 +897,11 @@ mod tests {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, r#"{"compact_bar":false,"keep":1}"#).unwrap();
+        fs::write(&path, r#"{"logo_color":"accent","keep":1}"#).unwrap();
 
         let mut first = Preferences::load_from(&path).unwrap();
         let mut second = Preferences::load_from(&path).unwrap();
-        first.compact_bar = true;
+        first.logo_color = LogoColor::Original;
         first.save_to(&path).unwrap();
         second
             .extra
@@ -1006,7 +909,7 @@ mod tests {
         second.save_to(&path).unwrap();
 
         let reloaded = Preferences::load_from(&path).unwrap();
-        assert!(reloaded.compact_bar);
+        assert_eq!(reloaded.logo_color, LogoColor::Original);
         assert_eq!(reloaded.extra.get("from_second"), Some(&Value::Bool(true)));
         assert_eq!(reloaded.extra.get("keep"), Some(&Value::from(1)));
     }
@@ -1016,16 +919,19 @@ mod tests {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         let first = Preferences {
-            compact_bar: true,
+            logo_color: LogoColor::Secondary,
             ..Default::default()
         };
         first.save_to(&path).unwrap();
 
         let mut second = Preferences::load_from(&path).unwrap();
-        assert!(second.compact_bar);
-        second.compact_bar = false;
+        assert_eq!(second.logo_color, LogoColor::Secondary);
+        second.logo_color = LogoColor::Tertiary;
         second.save_to(&path).unwrap();
-        assert!(!Preferences::load_from(&path).unwrap().compact_bar);
+        assert_eq!(
+            Preferences::load_from(&path).unwrap().logo_color,
+            LogoColor::Tertiary
+        );
     }
 
     #[test]
@@ -1035,11 +941,10 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
 
         for _ in 0..10 {
-            fs::write(&path, r#"{"compact_bar":false,"keep":1}"#).unwrap();
+            fs::write(&path, r#"{"logo_color":"accent","keep":1}"#).unwrap();
             let mut first = Preferences::load_from(&path).unwrap();
             let mut second = Preferences::load_from(&path).unwrap();
-            first.compact_bar = true;
-            second.logo_color = LogoColor::Tertiary;
+            first.logo_color = LogoColor::Original;
             second
                 .extra
                 .insert("from_second".to_owned(), Value::String("yes".into()));
@@ -1061,8 +966,7 @@ mod tests {
             b.join().unwrap();
 
             let reloaded = Preferences::load_from(&path).unwrap();
-            assert!(reloaded.compact_bar);
-            assert_eq!(reloaded.logo_color, LogoColor::Tertiary);
+            assert_eq!(reloaded.logo_color, LogoColor::Original);
             assert_eq!(
                 reloaded.extra.get("from_second"),
                 Some(&Value::String("yes".into()))
@@ -1078,7 +982,7 @@ mod tests {
         let dir = TempDir::new();
         let path = pref_path(&dir);
         let original = Preferences {
-            compact_bar: true,
+            logo_color: LogoColor::Secondary,
             ..Default::default()
         };
         original.save_to(&path).unwrap();
@@ -1089,7 +993,7 @@ mod tests {
         let mode = fs::metadata(parent).unwrap().permissions().mode();
         dir_path_permissions(parent, 0o555);
         let mut next = Preferences::load_from(&path).unwrap();
-        next.compact_bar = false;
+        next.logo_color = LogoColor::Original;
         let result = next.save_to(&path);
         dir_path_permissions(parent, mode & 0o7777);
 
@@ -1097,7 +1001,7 @@ mod tests {
             assert_eq!(fs::read(&path).unwrap(), before);
             assert!(fs::read_to_string(&path)
                 .unwrap()
-                .contains("\"compact_bar\":true"));
+                .contains("\"logo_color\":\"secondary\""));
             let leftovers: Vec<_> = fs::read_dir(parent)
                 .unwrap()
                 .filter_map(Result::ok)
@@ -1123,10 +1027,7 @@ mod tests {
         let dir = TempDir::new();
         let target = dir.path.join("is-a-directory");
         fs::create_dir(&target).unwrap();
-        let prefs = Preferences {
-            compact_bar: true,
-            ..Default::default()
-        };
+        let prefs = Preferences::default();
         assert!(prefs.save_to(&target).is_err());
         assert!(target.is_dir());
         let leftovers: Vec<_> = fs::read_dir(&dir.path)
@@ -1165,14 +1066,12 @@ mod tests {
         prefs
             .extra
             .insert("glassAmount".to_owned(), Value::from(0.5));
-        prefs.compact_bar = true;
         prefs.logo_color = LogoColor::Original;
         assert!(prefs.clear_extra_keys(&["themeId", "missing"]));
         assert!(!prefs.clear_extra_keys(&["themeId"]));
         assert!(!prefs.extra.contains_key("themeId"));
         assert!(prefs.extra.contains_key("glassAmount"));
         assert!(prefs.reset_known_defaults());
-        assert!(!prefs.compact_bar);
         assert_eq!(prefs.logo_color, LogoColor::Accent);
         assert!(!prefs.reset_known_defaults());
     }

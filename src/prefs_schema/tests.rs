@@ -534,9 +534,9 @@ fn reset_helpers_clear_page_preferences() {
     assert!(!prefs.extra.contains_key("glassAmount"));
     // Legacy per-app keys are no longer glass-page keys: preserved, ignored.
     assert!(prefs.extra.contains_key("filesGlassOverride"));
-    prefs.compact_bar = true;
+    prefs.logo_color = crate::theme::LogoColor::Original;
     assert!(reset_page_preferences(&mut prefs, "general"));
-    assert!(!prefs.compact_bar);
+    assert_eq!(prefs.logo_color, crate::theme::LogoColor::Accent);
 }
 
 #[test]
@@ -770,4 +770,60 @@ fn notifications_page_reset_clears_lucid_notif_keys_only() {
     assert_eq!(prefs.extra.get("notifSeenApps"), Some(&Value::from(1)));
     assert_eq!(prefs.extra.get("keep"), Some(&Value::from(1)));
     assert!(!keys_for_slug("notifications").contains(&"notifSeenApps"));
+}
+
+#[test]
+fn bar_and_dock_pages_are_independent() {
+    let bar_keys = keys_for_slug("bar");
+    let dock_keys = keys_for_slug("dock");
+    assert!(bar_keys.contains(&"barStyle"));
+    assert!(!bar_keys.contains(&"dockStyle"));
+    assert!(dock_keys.contains(&"dockStyle"));
+    assert!(!dock_keys.contains(&"barStyle"));
+
+    let mut prefs = crate::preferences::Preferences::default();
+    prefs
+        .extra
+        .insert("barStyle".to_owned(), Value::String("full".to_owned()));
+    prefs
+        .extra
+        .insert("dockStyle".to_owned(), Value::String("split".to_owned()));
+    assert!(reset_page_preferences(&mut prefs, "dock"));
+    assert!(!prefs.extra.contains_key("dockStyle"));
+    assert!(prefs.extra.contains_key("barStyle"));
+    assert!(reset_page_preferences(&mut prefs, "bar"));
+    assert!(!prefs.extra.contains_key("barStyle"));
+}
+
+#[test]
+fn redundant_subtitles_are_removed_from_control_rows() {
+    for page in PAGES.iter().chain(FOLDED_PAGES) {
+        for section in page.sections {
+            for row in section.rows {
+                match row.title {
+                    // A handful of non-obvious controls keep a short help line.
+                    "Arrow keys"
+                    | "Pill shape"
+                    | "Step"
+                    | "My colour hue"
+                    | "My colour saturation"
+                    | "Leading edge arrival"
+                    | "Trailing edge departure"
+                    | "Absorb depth"
+                    | "Curvature"
+                    | "Tail fade"
+                    | "Warn below" => assert!(
+                        !row.description.is_empty(),
+                        "{} needs its help line",
+                        row.title
+                    ),
+                    _ => assert!(
+                        row.description.is_empty(),
+                        "{} should be title-only",
+                        row.title
+                    ),
+                }
+            }
+        }
+    }
 }

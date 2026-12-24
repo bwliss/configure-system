@@ -703,18 +703,23 @@ pub fn font_gsettings_write(
 
 /// The single Glass row, shared by the standalone Glass page and the merged
 /// Appearance page's GLASS section.
-pub const GLASS_ROWS: &[PrefRow] = &[
-    PrefRow {
-        title: "Glass",
-        // The slider snaps to the four locked levels in `glass::LEVELS`
-        // (min/step/max below mirror them) and labels them Low / Medium /
-        // Heavy / Full in the shell paint; every level stays below 0.95 so
-        // the backdrop blur never stops.
-        description: "Shell glass level — Low, Medium, Heavy or Full. How far the desktop shows through the bar, dock, panels and widgets.",
-        control: PrefControl::Number { key: "glassAmount", min: 0.15, max: 0.90, step: 0.25, suffix: "", decimals: 2 },
-        gate: None,
+pub const GLASS_ROWS: &[PrefRow] = &[PrefRow {
+    title: "Glass",
+    // The slider snaps to the four locked levels in `glass::LEVELS`
+    // (min/step/max below mirror them) and labels them Low / Medium /
+    // Heavy / Full in the shell paint; every level stays below 0.95 so
+    // the backdrop blur never stops.
+    description: "",
+    control: PrefControl::Number {
+        key: "glassAmount",
+        min: 0.15,
+        max: 0.90,
+        step: 0.25,
+        suffix: "",
+        decimals: 2,
     },
-];
+    gate: None,
+}];
 
 pub static GLASS_PAGE: PrefPage = PrefPage {
     slug: "glass",
@@ -791,6 +796,10 @@ const DOCK_STYLE: &[PrefChoice] = &[
         value: "notch",
         label: "Notch",
     },
+    PrefChoice {
+        value: "split",
+        label: "Split",
+    },
 ];
 
 const DOCK_HIDE_MODE: &[PrefChoice] = &[
@@ -833,13 +842,13 @@ const OSD_STYLE: &[PrefChoice] = &[
 const DOCK_STYLE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Dock",
-        description: "Show the floating dock with pinned applications and running windows.",
+        description: "",
         control: PrefControl::Toggle { key: "dockEnabled" },
         gate: None,
     },
     PrefRow {
         title: "Dock style",
-        description: "Float as one rounded island above the bottom edge, or sit flush as a notch.",
+        description: "",
         control: PrefControl::Choice {
             key: "dockStyle",
             options: DOCK_STYLE,
@@ -848,7 +857,7 @@ const DOCK_STYLE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Notch flare",
-        description: "How far a notch dock fans out where it meets the screen edge.",
+        description: "",
         control: PrefControl::Number {
             key: "dockNotchFlare",
             min: 0.0,
@@ -864,7 +873,7 @@ const DOCK_STYLE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Split gap",
-        description: "Gap between separate dock islands when the dock is split.",
+        description: "",
         control: PrefControl::Number {
             key: "dockSplitGap",
             min: 0.0,
@@ -873,14 +882,17 @@ const DOCK_STYLE_ROWS: &[PrefRow] = &[
             suffix: " px",
             decimals: 0,
         },
-        gate: None,
+        gate: Some(PrefGate::Is {
+            key: "dockStyle",
+            value: "split",
+        }),
     },
 ];
 
 const DOCK_SIZE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Icon size",
-        description: "The resting slot size of each dock icon.",
+        description: "",
         control: PrefControl::Number {
             key: "dockIconSize",
             min: 32.0,
@@ -893,7 +905,7 @@ const DOCK_SIZE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Icon padding",
-        description: "Inset each icon inside its slot without moving the dock.",
+        description: "",
         control: PrefControl::Number {
             key: "dockIconPadding",
             min: 0.0,
@@ -906,7 +918,7 @@ const DOCK_SIZE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Icon spacing",
-        description: "Gap between neighbouring icons.",
+        description: "",
         control: PrefControl::Number {
             key: "dockSpacing",
             min: 0.0,
@@ -919,7 +931,7 @@ const DOCK_SIZE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Dock radius",
-        description: "Corner rounding of the dock panel; icons follow up to a circle.",
+        description: "",
         control: PrefControl::Number {
             key: "dockRadius",
             min: 0.0,
@@ -932,7 +944,7 @@ const DOCK_SIZE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Distance from bottom",
-        description: "How far the dock floats above the bottom screen edge.",
+        description: "",
         control: PrefControl::Number {
             key: "dockBottomMargin",
             min: 0.0,
@@ -948,8 +960,7 @@ const DOCK_SIZE_ROWS: &[PrefRow] = &[
 const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Auto-hide",
-        description:
-            "Keep the dock visible, always tuck it away, or hide only when a window covers it.",
+        description: "",
         control: PrefControl::Choice {
             key: "dockHideMode",
             options: DOCK_HIDE_MODE,
@@ -958,7 +969,7 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Show running apps",
-        description: "Append unpinned running applications to the dock.",
+        description: "",
         control: PrefControl::Toggle {
             key: "dockShowRunning",
         },
@@ -966,7 +977,7 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Hide launcher chip",
-        description: "Do not draw the launcher button in the dock.",
+        description: "",
         control: PrefControl::Toggle {
             key: "dockHideLauncher",
         },
@@ -974,7 +985,7 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Show tooltips",
-        description: "Show the application name when hovering a dock icon.",
+        description: "",
         control: PrefControl::Toggle {
             key: "dockShowTooltips",
         },
@@ -982,7 +993,7 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Bouncing launch icon",
-        description: "KDE-style feedback: the app's icon hops beside the pointer while it starts.",
+        description: "",
         control: PrefControl::Toggle {
             key: "launchBounce",
         },
@@ -990,7 +1001,7 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Hover strength",
-        description: "How far an icon swells and lifts under the pointer.",
+        description: "",
         control: PrefControl::Number {
             key: "dockHoverEffect",
             min: 0.0,
@@ -1003,13 +1014,13 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Magnify on hover",
-        description: "Icons swell near the pointer and their neighbours follow in a ripple.",
+        description: "",
         control: PrefControl::Toggle { key: "dockMagnify" },
         gate: None,
     },
     PrefRow {
         title: "Magnification amount",
-        description: "How tall the icon under the pointer grows.",
+        description: "",
         control: PrefControl::Number {
             key: "dockMagnifyScale",
             min: 1.25,
@@ -1022,7 +1033,7 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Magnification reach",
-        description: "How far the ripple reaches in icon widths.",
+        description: "",
         control: PrefControl::Number {
             key: "dockMagnifyWidth",
             min: 1.5,
@@ -1038,7 +1049,7 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
 const DOCK_TINT_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Tint icons with the accent",
-        description: "Pull dock artwork toward the matugen palette.",
+        description: "",
         control: PrefControl::Toggle {
             key: "dockIconTint",
         },
@@ -1046,7 +1057,7 @@ const DOCK_TINT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Tint intensity",
-        description: "How strongly the accent colour replaces the original artwork.",
+        description: "",
         control: PrefControl::Number {
             key: "dockIconTintAmount",
             min: 0.0,
@@ -1061,7 +1072,7 @@ const DOCK_TINT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Monochrome first",
-        description: "Prefer a single-colour glyph before tinting full artwork.",
+        description: "",
         control: PrefControl::Toggle {
             key: "dockIconTintMono",
         },
@@ -1074,7 +1085,7 @@ const DOCK_TINT_ROWS: &[PrefRow] = &[
 const DOCK_INDICATOR_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Running indicator",
-        description: "Mark icons that have open windows.",
+        description: "",
         control: PrefControl::Toggle {
             key: "dockShowIndicators",
         },
@@ -1082,7 +1093,7 @@ const DOCK_INDICATOR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Icon tiles",
-        description: "Draw a tile behind each icon.",
+        description: "",
         control: PrefControl::Toggle {
             key: "dockIconTiles",
         },
@@ -1092,7 +1103,7 @@ const DOCK_INDICATOR_ROWS: &[PrefRow] = &[
 
 const OUTLINE_COLOR_ROW: PrefRow = PrefRow {
     title: "Custom outline colour",
-    description: "Choose a colour for the bar and dock, with Hex, RGB and HSL values.",
+    description: "",
     control: PrefControl::Action {
         key: "chooseOutlineColor",
         label: "Choose colour",
@@ -1106,7 +1117,7 @@ const OUTLINE_COLOR_ROW: PrefRow = PrefRow {
 const DOCK_OUTLINE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Outline width",
-        description: "Shared with the bar.",
+        description: "",
         control: PrefControl::Number {
             key: "barOutlineWidth",
             min: 0.0,
@@ -1119,7 +1130,7 @@ const DOCK_OUTLINE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Outline mode",
-        description: "Shared with the bar.",
+        description: "",
         control: PrefControl::Choice {
             key: "barOutlineMode",
             options: BAR_OUTLINE,
@@ -1193,23 +1204,35 @@ const BAR_OUTLINE: &[PrefChoice] = &[
 const BAR_STYLE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Bar",
-        description: "Show the status bar along the screen edge.",
+        description: "",
         control: PrefControl::Toggle { key: "barEnabled" },
         gate: None,
     },
     PrefRow {
         title: "Bar style",
-        description: "Islands float free, notches sit flush, and the full bar joins every module on one strip.",
-        control: PrefControl::Choice { key: "barStyle", options: BAR_STYLE },
+        description: "",
+        control: PrefControl::Choice {
+            key: "barStyle",
+            options: BAR_STYLE,
+        },
         gate: None,
     },
     PrefRow {
         title: "Position",
-        description: "The screen edge the bar sits on. Panels open away from it.",
-        control: PrefControl::Choice { key: "barPosition", options: &[
-            PrefChoice { value: "top", label: "Top" },
-            PrefChoice { value: "bottom", label: "Bottom" },
-        ] },
+        description: "",
+        control: PrefControl::Choice {
+            key: "barPosition",
+            options: &[
+                PrefChoice {
+                    value: "top",
+                    label: "Top",
+                },
+                PrefChoice {
+                    value: "bottom",
+                    label: "Bottom",
+                },
+            ],
+        },
         gate: None,
     },
 ];
@@ -1217,13 +1240,13 @@ const BAR_STYLE_ROWS: &[PrefRow] = &[
 const BAR_BEHAVIOUR_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Auto-hide",
-        description: "Tuck the bar away until the pointer reaches the screen edge.",
+        description: "",
         control: PrefControl::Toggle { key: "barAutoHide" },
         gate: None,
     },
     PrefRow {
         title: "How panels open",
-        description: "Controls the clock, media and status tray panels.",
+        description: "",
         control: PrefControl::Choice {
             key: "barPanelPlacement",
             options: &[
@@ -1245,7 +1268,7 @@ const BAR_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Popup gap",
-        description: "Space between the bar and a floating popup.",
+        description: "",
         control: PrefControl::Number {
             key: "barPopupGap",
             min: 0.0,
@@ -1261,7 +1284,7 @@ const BAR_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Bar and dock outline",
-        description: "A thin stroke around the glass panel. 0 turns it off.",
+        description: "",
         control: PrefControl::Number {
             key: "barOutlineWidth",
             min: 0.0,
@@ -1274,7 +1297,7 @@ const BAR_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Outline opacity",
-        description: "How strongly the outline reads against the desktop.",
+        description: "",
         control: PrefControl::Number {
             key: "barOutlineOpacity",
             min: 0.05,
@@ -1290,7 +1313,7 @@ const BAR_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Outline colour",
-        description: "Follow the palette accent or use a fixed custom colour.",
+        description: "",
         control: PrefControl::Choice {
             key: "barOutlineMode",
             options: BAR_OUTLINE,
@@ -1306,7 +1329,7 @@ const BAR_BEHAVIOUR_ROWS: &[PrefRow] = &[
 const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Bar height",
-        description: "How tall each resting module pill is.",
+        description: "",
         control: PrefControl::Number {
             key: "barHeight",
             min: 26.0,
@@ -1319,7 +1342,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Content size",
-        description: "Scales bar icons, text, workspaces and gaps without changing panel sizes.",
+        description: "",
         control: PrefControl::Number {
             key: "barContentScale",
             min: 0.8,
@@ -1332,7 +1355,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Distance from edge",
-        description: "How far the floating island bar sits from the top screen edge.",
+        description: "",
         control: PrefControl::Number {
             key: "barTopMargin",
             min: 0.0,
@@ -1348,7 +1371,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Side margin",
-        description: "How far the bar's outer modules sit from the screen sides.",
+        description: "",
         control: PrefControl::Number {
             key: "barSideMargin",
             min: 0.0,
@@ -1361,7 +1384,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Screen corners",
-        description: "Rounding of the full bar's hanging corners.",
+        description: "",
         control: PrefControl::Number {
             key: "barFullCorner",
             min: 0.0,
@@ -1377,7 +1400,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Notch flare",
-        description: "How far a notched bar fans out where it meets the screen edge.",
+        description: "",
         control: PrefControl::Number {
             key: "barNotchFlare",
             min: 0.0,
@@ -1393,7 +1416,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Animation speed",
-        description: "Scales every transition in the bar on top of the shell-wide speed.",
+        description: "",
         control: PrefControl::Number {
             key: "barMotionScale",
             min: 0.0,
@@ -1406,7 +1429,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Module spacing",
-        description: "Gap between neighbouring pills.",
+        description: "",
         control: PrefControl::Number {
             key: "barSpacing",
             min: 0.0,
@@ -1419,7 +1442,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Hover growth",
-        description: "How far a pill swells under the pointer to show it opens.",
+        description: "",
         control: PrefControl::Number {
             key: "barHoverGrow",
             min: 0.0,
@@ -1434,7 +1457,7 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
 
 const BAR_GROUP_ROWS: &[PrefRow] = &[PrefRow {
     title: "Middle clearance",
-    description: "Keep space around the centre group so left and right modules avoid it.",
+    description: "",
     control: PrefControl::Number {
         key: "barZoneGap",
         min: 8.0,
@@ -1449,7 +1472,7 @@ const BAR_GROUP_ROWS: &[PrefRow] = &[PrefRow {
 const BAR_WORKSPACE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Workspace style",
-        description: "Draw empty workspaces as dots or with their numbers.",
+        description: "",
         control: PrefControl::Choice {
             key: "workspacesStyle",
             options: &[
@@ -1467,7 +1490,7 @@ const BAR_WORKSPACE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Workspaces shown",
-        description: "How many workspace slots the bar keeps on this display.",
+        description: "",
         control: PrefControl::Number {
             key: "workspacesShown",
             min: 1.0,
@@ -1480,7 +1503,7 @@ const BAR_WORKSPACE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Scroll to switch",
-        description: "Cycle workspaces with the pointer wheel over the indicator.",
+        description: "",
         control: PrefControl::Toggle {
             key: "workspacesWheel",
         },
@@ -1488,7 +1511,7 @@ const BAR_WORKSPACE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Per display",
-        description: "Each monitor shows and switches its own workspace tags.",
+        description: "",
         control: PrefControl::Toggle {
             key: "workspacesByDisplay",
         },
@@ -1499,7 +1522,7 @@ const BAR_WORKSPACE_ROWS: &[PrefRow] = &[
 const BAR_CLOCK_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Clock style",
-        description: "Accent, stacked or inline face for the bar clock.",
+        description: "",
         control: PrefControl::Choice {
             key: "clockStyle",
             options: &[
@@ -1521,7 +1544,7 @@ const BAR_CLOCK_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Show date",
-        description: "Include the date under or beside the time.",
+        description: "",
         control: PrefControl::Toggle {
             key: "clockShowDate",
         },
@@ -1529,7 +1552,7 @@ const BAR_CLOCK_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Show weather",
-        description: "Show the weather readout beside the clock.",
+        description: "",
         control: PrefControl::Toggle {
             key: "clockShowWeather",
         },
@@ -1537,7 +1560,7 @@ const BAR_CLOCK_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Date format",
-        description: "How the date reads beside or under the time.",
+        description: "",
         control: PrefControl::Choice {
             key: "clockDateFormat",
             options: &[
@@ -1565,7 +1588,7 @@ const BAR_CLOCK_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Show seconds",
-        description: "Tick the clock every second.",
+        description: "",
         control: PrefControl::Toggle {
             key: "clockShowSeconds",
         },
@@ -1573,7 +1596,7 @@ const BAR_CLOCK_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "24-hour clock",
-        description: "Use a 24-hour clock rather than AM/PM.",
+        description: "",
         control: PrefControl::Toggle { key: "clock24h" },
         gate: None,
     },
@@ -1582,8 +1605,7 @@ const BAR_CLOCK_ROWS: &[PrefRow] = &[
 const BAR_MEDIA_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Album cover colours",
-        description:
-            "Tint the media dialog, control centre media card and media widgets from the cover art.",
+        description: "",
         control: PrefControl::Toggle {
             key: "mediaArtTint",
         },
@@ -1591,7 +1613,7 @@ const BAR_MEDIA_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Media panel style",
-        description: "Choose the layout of the expanded media player.",
+        description: "",
         control: PrefControl::Choice {
             key: "mediaPanelStyle",
             options: &[
@@ -1621,7 +1643,7 @@ const BAR_MEDIA_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Media style",
-        description: "Artwork disc, cover tile, compact row, progress bar or playback controls.",
+        description: "",
         control: PrefControl::Choice {
             key: "mediaStyle",
             options: &[
@@ -1651,7 +1673,7 @@ const BAR_MEDIA_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Title width",
-        description: "How much room the track title gets before it truncates.",
+        description: "",
         control: PrefControl::Number {
             key: "mediaTitleWidth",
             min: 60.0,
@@ -1664,7 +1686,7 @@ const BAR_MEDIA_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Play button",
-        description: "Show the play/pause control in the bar media capsule.",
+        description: "",
         control: PrefControl::Toggle {
             key: "mediaPlayButton",
         },
@@ -1672,13 +1694,13 @@ const BAR_MEDIA_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Artist line",
-        description: "Show the artist beside the track title.",
+        description: "",
         control: PrefControl::Toggle { key: "mediaArtist" },
         gate: None,
     },
     PrefRow {
         title: "Audio meters",
-        description: "Draw live audio level meters beside media controls.",
+        description: "",
         control: PrefControl::Toggle { key: "audioMeters" },
         gate: None,
     },
@@ -1687,13 +1709,13 @@ const BAR_MEDIA_ROWS: &[PrefRow] = &[
 const BAR_MODULE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Start",
-        description: "Branded start button at the left end.",
+        description: "",
         control: PrefControl::Toggle { key: "showStart" },
         gate: None,
     },
     PrefRow {
         title: "Workspaces",
-        description: "KitWM tags and occupied workspace cells.",
+        description: "",
         control: PrefControl::Toggle {
             key: "showWorkspaces",
         },
@@ -1701,19 +1723,19 @@ const BAR_MODULE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Media",
-        description: "Active player metadata and controls.",
+        description: "",
         control: PrefControl::Toggle { key: "showMedia" },
         gate: None,
     },
     PrefRow {
         title: "System tray",
-        description: "StatusNotifier hosts and their menus.",
+        description: "",
         control: PrefControl::Toggle { key: "showTray" },
         gate: None,
     },
     PrefRow {
         title: "Keyboard layout",
-        description: "Current keyboard layout pill.",
+        description: "",
         control: PrefControl::Toggle {
             key: "showKbLayout",
         },
@@ -1721,13 +1743,13 @@ const BAR_MODULE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Clock",
-        description: "Time, date and weather module.",
+        description: "",
         control: PrefControl::Toggle { key: "showClock" },
         gate: None,
     },
     PrefRow {
         title: "Notifications",
-        description: "Bell with unread and DND state.",
+        description: "",
         control: PrefControl::Toggle {
             key: "showNotifications",
         },
@@ -1735,31 +1757,31 @@ const BAR_MODULE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "System",
-        description: "Control centre opener.",
+        description: "",
         control: PrefControl::Toggle { key: "showSystem" },
         gate: None,
     },
     PrefRow {
         title: "Privacy",
-        description: "Indicator for apps using the microphone, camera or screen capture.",
+        description: "",
         control: PrefControl::Toggle { key: "showPrivacy" },
         gate: None,
     },
     PrefRow {
         title: "Power",
-        description: "Battery or power profile module.",
+        description: "",
         control: PrefControl::Toggle { key: "showPower" },
         gate: None,
     },
     PrefRow {
         title: "Window title",
-        description: "Show the focused window's title in the bar.",
+        description: "",
         control: PrefControl::Toggle { key: "showWindow" },
         gate: None,
     },
     PrefRow {
         title: "Apps",
-        description: "Show pinned applications in the bar.",
+        description: "",
         control: PrefControl::Toggle { key: "showApps" },
         gate: None,
     },
@@ -1767,7 +1789,7 @@ const BAR_MODULE_ROWS: &[PrefRow] = &[
 
 const BAR_NOTIFICATION_ROWS: &[PrefRow] = &[PrefRow {
     title: "Bell style",
-    description: "Show an unread count badge or a small dot on the bar bell.",
+    description: "",
     control: PrefControl::Choice {
         key: "notificationsStyle",
         options: &[
@@ -1787,23 +1809,38 @@ const BAR_NOTIFICATION_ROWS: &[PrefRow] = &[PrefRow {
 const BAR_SYSTEM_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Tray style",
-        description: "Stack tray apps into a pile with cutouts or list them as separate icons.",
-        control: PrefControl::Choice { key: "trayStyle", options: TRAY_STYLE },
+        description: "",
+        control: PrefControl::Choice {
+            key: "trayStyle",
+            options: TRAY_STYLE,
+        },
         gate: None,
     },
     PrefRow {
         title: "OSD style",
-        description: "Float the volume, brightness and lock display as an island or attach it to the bottom edge.",
-        control: PrefControl::Choice { key: "osdStyle", options: OSD_STYLE },
+        description: "",
+        control: PrefControl::Choice {
+            key: "osdStyle",
+            options: OSD_STYLE,
+        },
         gate: None,
     },
     PrefRow {
         title: "Units",
-        description: "Metric or imperial readings for weather and system widgets.",
-        control: PrefControl::Choice { key: "units", options: &[
-            PrefChoice { value: "metric", label: "Metric" },
-            PrefChoice { value: "imperial", label: "Imperial" },
-        ] },
+        description: "",
+        control: PrefControl::Choice {
+            key: "units",
+            options: &[
+                PrefChoice {
+                    value: "metric",
+                    label: "Metric",
+                },
+                PrefChoice {
+                    value: "imperial",
+                    label: "Imperial",
+                },
+            ],
+        },
         gate: None,
     },
 ];
@@ -1851,56 +1888,27 @@ const BAR_SECTIONS: &[PrefSection] = &[
     },
 ];
 
-/// Bar sections followed by the folded Dock page's sections (its
-/// OUTLINE section repeats keys the bar's OPENING BEHAVIOUR already
-/// carries — "Shared with the bar" — so it is not repeated here).
-const BAR_PAGE_SECTIONS: &[PrefSection] = &[
-    BAR_SECTIONS[0],
-    BAR_SECTIONS[1],
-    BAR_SECTIONS[2],
-    BAR_SECTIONS[3],
-    BAR_SECTIONS[4],
-    BAR_SECTIONS[5],
-    BAR_SECTIONS[6],
-    BAR_SECTIONS[7],
-    BAR_SECTIONS[8],
-    BAR_SECTIONS[9],
-    PrefSection {
-        title: "DOCK STYLE",
-        rows: DOCK_STYLE_ROWS,
-    },
-    PrefSection {
-        title: "SIZE & PLACEMENT",
-        rows: DOCK_SIZE_ROWS,
-    },
-    PrefSection {
-        title: "DOCK BEHAVIOUR",
-        rows: DOCK_BEHAVIOUR_ROWS,
-    },
-    PrefSection {
-        title: "ICON TINT",
-        rows: DOCK_TINT_ROWS,
-    },
-    PrefSection {
-        title: "INDICATORS",
-        rows: DOCK_INDICATOR_ROWS,
-    },
-];
-
 pub const BAR_PAGE: PrefPage = PrefPage {
     slug: "bar-layout",
-    title: "Bar & Dock",
-    blurb: "The status bar and dock, their modules and how they open.",
+    title: "Bar",
+    blurb: "The status bar, its modules and how they open.",
     group: "DESKTOP",
     icon: "toolbar",
-    sections: BAR_PAGE_SECTIONS,
+    sections: BAR_SECTIONS,
 };
 
 const APPEARANCE_SIZE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Interface size",
-        description: "Scales the shell's bars, panels, widgets and text together; applications keep their own scale.",
-        control: PrefControl::Number { key: "uiScale", min: 0.75, max: 1.25, step: 0.05, suffix: "x", decimals: 2 },
+        description: "",
+        control: PrefControl::Number {
+            key: "uiScale",
+            min: 0.75,
+            max: 1.25,
+            step: 0.05,
+            suffix: "x",
+            decimals: 2,
+        },
         gate: None,
     },
     // "Text size" (fontScale) lives on Environment's TYPE card in Lucid,
@@ -1910,7 +1918,7 @@ const APPEARANCE_SIZE_ROWS: &[PrefRow] = &[
 const APPEARANCE_SHAPE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Corner rounding",
-        description: "How round cards, panels, widgets and pills are across the shell.",
+        description: "",
         control: PrefControl::Number {
             key: "cornerScale",
             min: 0.0,
@@ -1923,7 +1931,7 @@ const APPEARANCE_SHAPE_ROWS: &[PrefRow] = &[
     },
     PrefRow {
         title: "Desktop gap",
-        description: "Reserve a little breathing room along the top edge for the bar.",
+        description: "",
         control: PrefControl::Number {
             key: "shellGap",
             min: 0.0,
@@ -1938,7 +1946,7 @@ const APPEARANCE_SHAPE_ROWS: &[PrefRow] = &[
 
 const APPEARANCE_MOTION_ROWS: &[PrefRow] = &[PrefRow {
     title: "Animation speed",
-    description: "Scales every transition in the shell; 0 turns animation off.",
+    description: "",
     control: PrefControl::Number {
         key: "motionScale",
         min: 0.0,
@@ -2042,42 +2050,81 @@ pub const APPEARANCE_PAGE: PrefPage = PrefPage {
 const LAUNCHER_PANEL_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Search field",
-        description: "Put search above or below the result list.",
-        control: PrefControl::Choice { key: "launcherSearchPosition", options: &[
-            PrefChoice { value: "top", label: "Top" },
-            PrefChoice { value: "bottom", label: "Bottom" },
-        ] },
+        description: "",
+        control: PrefControl::Choice {
+            key: "launcherSearchPosition",
+            options: &[
+                PrefChoice {
+                    value: "top",
+                    label: "Top",
+                },
+                PrefChoice {
+                    value: "bottom",
+                    label: "Bottom",
+                },
+            ],
+        },
         gate: None,
     },
     PrefRow {
         title: "Width",
-        description: "How wide the panel opens. Wider fits longer application names and the whole mode set at once.",
-        control: PrefControl::Choice { key: "launcherWidth", options: &[
-            PrefChoice { value: "compact", label: "Compact" },
-            PrefChoice { value: "standard", label: "Standard" },
-            PrefChoice { value: "wide", label: "Wide" },
-        ] },
+        description: "",
+        control: PrefControl::Choice {
+            key: "launcherWidth",
+            options: &[
+                PrefChoice {
+                    value: "compact",
+                    label: "Compact",
+                },
+                PrefChoice {
+                    value: "standard",
+                    label: "Standard",
+                },
+                PrefChoice {
+                    value: "wide",
+                    label: "Wide",
+                },
+            ],
+        },
         gate: None,
     },
     PrefRow {
         title: "Content size",
-        description: "Scales the launcher's head, search field, icons, text and panel together.",
-        control: PrefControl::Number { key: "launcherContentScale", min: 0.8, max: 1.4, step: 0.05, suffix: "x", decimals: 2 },
+        description: "",
+        control: PrefControl::Number {
+            key: "launcherContentScale",
+            min: 0.8,
+            max: 1.4,
+            step: 0.05,
+            suffix: "x",
+            decimals: 2,
+        },
         gate: None,
     },
     PrefRow {
         title: "Row height",
-        description: "Comfortable gives results a taller row; compact fits more before scrolling.",
-        control: PrefControl::Choice { key: "launcherDensity", options: &[
-            PrefChoice { value: "compact", label: "Compact" },
-            PrefChoice { value: "comfortable", label: "Comfortable" },
-        ] },
+        description: "",
+        control: PrefControl::Choice {
+            key: "launcherDensity",
+            options: &[
+                PrefChoice {
+                    value: "compact",
+                    label: "Compact",
+                },
+                PrefChoice {
+                    value: "comfortable",
+                    label: "Comfortable",
+                },
+            ],
+        },
         gate: None,
     },
     PrefRow {
         title: "Mode bar",
-        description: "Show the mark, mode tabs and result count above the search field.",
-        control: PrefControl::Toggle { key: "launcherModeBar" },
+        description: "",
+        control: PrefControl::Toggle {
+            key: "launcherModeBar",
+        },
         gate: None,
     },
 ];
@@ -2092,7 +2139,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
         rows: &[
             PrefRow {
                 title: "Action hints",
-                description: "Show the action next to the selected result.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherActionHints",
                 },
@@ -2100,7 +2147,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "App descriptions",
-                description: "Show the application description below its name.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherAppDescriptions",
                 },
@@ -2108,7 +2155,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "Power buttons",
-                description: "Show session actions next to the empty search field.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherPowerChips",
                 },
@@ -2121,7 +2168,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
         rows: &[
             PrefRow {
                 title: "Frequent apps first",
-                description: "Lift the applications you open most to the top of an empty search.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherFrequentFirst",
                 },
@@ -2129,7 +2176,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "Calculator",
-                description: "Evaluate arithmetic typed into the search field.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherCalculator",
                 },
@@ -2137,7 +2184,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "Settings results",
-                description: "Include Configure System pages and controls in search.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherSettingsResults",
                 },
@@ -2145,7 +2192,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "Window switcher results",
-                description: "List open windows alongside applications.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherWindows",
                 },
@@ -2153,7 +2200,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "Application actions",
-                description: "Offer desktop-entry actions in the result row.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherAppActions",
                 },
@@ -2161,7 +2208,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "Web row",
-                description: "Offer a web search row for unmatched queries.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherWebRow",
                 },
@@ -2169,8 +2216,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "Addresses first",
-                description:
-                    "Place URLs above application results when the query looks like an address.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherAddressFirst",
                 },
@@ -2178,7 +2224,7 @@ const LAUNCHER_SECTIONS: &[PrefSection] = &[
             },
             PrefRow {
                 title: "Power search",
-                description: "Match session actions such as lock, suspend and shutdown.",
+                description: "",
                 control: PrefControl::Toggle {
                     key: "launcherPowerSearch",
                 },
@@ -2201,6 +2247,7 @@ pub const LAUNCHER_PAGE: PrefPage = PrefPage {
 /// so folded pages appear under their host's slug with all their keys.
 pub const PAGES: &[&PrefPage] = &[
     &BAR_PAGE,
+    &DOCK_PAGE,
     &LAUNCHER_PAGE,
     &WALLPAPER_PAGE,
     &APPEARANCE_PAGE,
@@ -2225,7 +2272,6 @@ pub const PAGES: &[&PrefPage] = &[
 pub const FOLDED_PAGES: &[&PrefPage] = &[
     &extra_pages::COMPOSITOR_PAGE,
     &GLASS_PAGE,
-    &DOCK_PAGE,
     &extra_pages::THEME_PAGE,
     &extra_pages::COLOURS_PAGE,
     &extra_pages::PALETTES_PAGE,
@@ -2291,11 +2337,6 @@ pub const CAPTURE_RESET_EXTRA_KEYS: &[&str] = &[
 /// Reset one preference key to its shipped default. Returns true if changed.
 pub fn reset_preference(prefs: &mut crate::preferences::Preferences, key: &str) -> bool {
     match key {
-        "compact_bar" | "compactBar" => {
-            let changed = prefs.compact_bar;
-            prefs.compact_bar = false;
-            changed
-        }
         "logo_color" | "logo_color_baseline" => {
             let changed = prefs.logo_color != crate::theme::LogoColor::Accent;
             prefs.logo_color = crate::theme::LogoColor::Accent;
@@ -2342,11 +2383,11 @@ pub fn reset_page_preferences(prefs: &mut crate::preferences::Preferences, slug:
             prefs.clear_extra_keys(&["envAdopted", "envDocumentFontSize", "envMonoFontSize"]);
     }
     if matches!(slug, "general" | "appearance") {
-        // General's bespoke known defaults (compact bar, logo colour)
-        // now host on the merged Appearance page.
+        // General's bespoke known default (logo colour) now hosts on the
+        // merged Appearance page.
         changed |= prefs.reset_known_defaults();
     }
-    if matches!(slug, "dock" | "bar" | "bar-layout") {
+    if slug == "dock" {
         // Persisted equivalents of the dockHideMode choice (see
         // `reset_preference`).
         changed |= prefs.clear_extra_keys(&["dockAutoHide", "dockDynamicHide", "dockHideMode"]);
@@ -2383,7 +2424,7 @@ pub fn keys_for_slug(slug: &str) -> Vec<&'static str> {
     match slug {
         // Persisted equivalents of synthetic page keys, plus keys with
         // no page row (see `reset_page_preferences`).
-        "dock" | "bar-layout" => keys.extend(["dockAutoHide", "dockDynamicHide"]),
+        "dock" => keys.extend(["dockAutoHide", "dockDynamicHide"]),
         "capture" => keys.extend(CAPTURE_RESET_EXTRA_KEYS.iter().copied()),
         "appearance" => keys.extend([
             "palettePreset",
@@ -2479,7 +2520,7 @@ fn page_keywords(slug: &str) -> &'static str {
     match slug {
         "users" => "password avatar picture login sign in accounts",
         "appearance" => "wallpaper palette background dark light matugen transition video animated accent animation motion rounding corners size scale zoom blur glass transparency opacity translucent frosted shell panels widgets low medium heavy full style scheme contrast punch surface darkness tint gallery schemes base16 imported custom hue saturation gtk qt cursor pointer mouse icon theme font application toolkit",
-        "bar-layout" => "panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup taskbar pinned dock split hide magnify tooltips icons magnification",
+        "bar-layout" => "panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces",
         "bar" => "panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup taskbar pinned dock split hide magnify tooltips icons magnification",
         "dock" => "taskbar pinned style mode island islands notch notches split hide magnify tooltips",
         "launcher" => "app menu start spotlight results width density search",
@@ -2593,6 +2634,7 @@ pub fn search_settings(query: &str) -> Vec<PrefSearchHit> {
             let row_fields = [
                 (100, row.title.to_owned()),
                 (40, page.title.to_owned()),
+                (30, page_keywords(page.slug).to_owned()),
                 (20, row.description.to_owned()),
             ];
             let row_refs: Vec<(i32, &str)> = row_fields
