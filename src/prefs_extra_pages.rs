@@ -120,7 +120,6 @@ pub fn default_bool(key: &str) -> Option<bool> {
         | "widgetsEnabled"
         | "widgetsSnap"
         | "widgetsPinAll"
-        | "widgetsAbove"
         | "widgetsHideFullscreen" => true,
         "clockAutoLocation" | "clockShowTimer" | "clockPomodoroAutoStart" => false,
         "clockTimerSound" => true,
@@ -186,6 +185,7 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "wallpaperStripSteps" => "normal",
         "wallpaperTilesAspect" => "square",
         "wallpaperBentoHero" => "medium",
+        "desktopDropAction" => "copy",
         "freezeMode" => "fullscreen", // reused by live wallpaper settings if present
         _ => return None,
     })
@@ -852,6 +852,22 @@ const WIDGET_DESKTOP_ROWS: &[PrefRow] = &[
         "desktopIconsAnimate",
         PrefGate::On { key: "desktopIcons" }
     ),
+    choice_row!(
+        "When dropping onto the desktop",
+        "Copy files dropped on the desktop, or move them out of their original folder.",
+        "desktopDropAction",
+        &[
+            PrefChoice {
+                value: "copy",
+                label: "Copy"
+            },
+            PrefChoice {
+                value: "move",
+                label: "Move"
+            },
+        ],
+        PrefGate::On { key: "desktopIcons" }
+    ),
     toggle_row!(
         "Widgets",
         "Allow cards and widgets to sit on the desktop.",
@@ -875,24 +891,14 @@ const WIDGET_DESKTOP_ROWS: &[PrefRow] = &[
     ),
 ];
 
-const WIDGET_BEHAVIOUR_ROWS: &[PrefRow] = &[
-    toggle_row!(
-        "Keep above windows",
-        "Draw desktop widgets above ordinary windows.",
-        "widgetsAbove",
-        PrefGate::On {
-            key: "widgetsEnabled"
-        }
-    ),
-    toggle_row!(
-        "Hide for fullscreen windows",
-        "Step widgets out of the way while a fullscreen app is focused.",
-        "widgetsHideFullscreen",
-        PrefGate::On {
-            key: "widgetsEnabled"
-        }
-    ),
-];
+const WIDGET_BEHAVIOUR_ROWS: &[PrefRow] = &[toggle_row!(
+    "Hide for fullscreen windows",
+    "Step widgets out of the way while a fullscreen app is focused.",
+    "widgetsHideFullscreen",
+    PrefGate::On {
+        key: "widgetsEnabled"
+    }
+)];
 
 pub static WIDGETS_PAGE: PrefPage = PrefPage {
     slug: "widgets",
