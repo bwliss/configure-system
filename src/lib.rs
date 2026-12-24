@@ -9,6 +9,7 @@
 
 pub use glint::{theme, typography};
 
+pub mod kit_apply;
 pub mod look;
 pub mod preferences;
 pub mod prefs_schema;
@@ -47,9 +48,23 @@ pub fn control_for_key(key: &str) -> Option<(PrefControl, &'static str)> {
     None
 }
 
+/// Loads preferences with missing compositor controls seeded from the live
+/// Lucid/Kit state (titlebar.json, kitOptions/hyprOptions) so Configure System
+/// displays what is actually in force.
+pub fn load_preferences_with_live_defaults() -> Result<Preferences, String> {
+    let mut prefs = Preferences::load().map_err(|err| format!("load preferences: {err}"))?;
+    if let Some(home) = std::env::var_os("HOME").filter(|value| !value.is_empty()) {
+        let home = std::path::PathBuf::from(home);
+        if home.is_absolute() {
+            kit_apply::seed_live_defaults(&home, &mut prefs.extra);
+        }
+    }
+    Ok(prefs)
+}
+
 /// Reads the effective value of `key` from the layered configuration.
 pub fn get_value(key: &str) -> Result<Value, String> {
-    let prefs = Preferences::load().map_err(|err| format!("load preferences: {err}"))?;
+    let prefs = load_preferences_with_live_defaults()?;
     let look = LookConfig::load_with_extra(&prefs.extra);
     if let Some((control, _)) = control_for_key(key) {
         return Ok(control.encode(&control.current_with(&look, &prefs.extra)));
@@ -63,12 +78,16 @@ pub fn get_value(key: &str) -> Result<Value, String> {
 
 /// Updates one preference key and atomically saves the preferences file.
 pub fn set_value(key: &str, value: Value) -> Result<(), String> {
-    let mut prefs = Preferences::load().map_err(|err| format!("load preferences: {err}"))?;
+    let mut prefs = load_preferences_with_live_defaults()?;
     let value = match control_for_key(key).map(|(control, _)| control) {
         Some(PrefControl::Toggle { .. }) => Value::Bool(
             value
                 .as_bool()
-                .or_else(|| value.as_str().map(|v| matches!(v, "true" | "1" | "on" | "yes")))
+                .or_else(|| {
+                    value
+                        .as_str()
+                        .map(|v| matches!(v, "true" | "1" | "on" | "yes"))
+                })
                 .ok_or_else(|| format!("expected boolean for {key}"))?,
         ),
         Some(PrefControl::Number { .. }) => {
@@ -80,9 +99,12 @@ pub fn set_value(key: &str, value: Value) -> Result<(), String> {
                 .map(Value::Number)
                 .ok_or_else(|| format!("invalid number for {key}"))?
         }
-        Some(PrefControl::Choice { .. } | PrefControl::FontChoice { .. }) => {
-            Value::String(value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string()))
-        }
+        Some(PrefControl::Choice { .. } | PrefControl::FontChoice { .. }) => Value::String(
+            value
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| value.to_string()),
+        ),
         Some(PrefControl::Action { .. }) => {
             return Err(format!("{key} is an action, not a persisted preference"))
         }
@@ -100,15 +122,19 @@ pub fn set_value(key: &str, value: Value) -> Result<(), String> {
             prefs.extra.insert(key.to_owned(), value);
         }
     }
-    prefs.save().map_err(|err| format!("save preferences: {err}"))
+    prefs
+        .save()
+        .map_err(|err| format!("save preferences: {err}"))
 }
 
 /// Resets one key to its shipped default and saves.
 pub fn reset_value(key: &str) -> Result<bool, String> {
-    let mut prefs = Preferences::load().map_err(|err| format!("load preferences: {err}"))?;
+    let mut prefs = load_preferences_with_live_defaults()?;
     let changed = prefs_schema::reset_preference(&mut prefs, key);
     if changed {
-        prefs.save().map_err(|err| format!("save preferences: {err}"))?;
+        prefs
+            .save()
+            .map_err(|err| format!("save preferences: {err}"))?;
     }
     Ok(changed)
 }
@@ -120,7 +146,10 @@ mod tests {
     #[test]
     fn page_lookup_and_control_index_cover_schema() {
         assert!(page_by_slug("bar").is_some());
-        assert_eq!(page_by_slug("bar").unwrap().slug, page_by_slug("bar-layout").unwrap().slug);
+        assert_eq!(
+            page_by_slug("bar").unwrap().slug,
+            page_by_slug("bar-layout").unwrap().slug
+        );
         assert!(page_by_slug("does-not-exist").is_none());
         let (control, slug) = control_for_key("barStyle").expect("known key");
         assert_eq!(control.key(), "barStyle");
@@ -136,7 +165,12 @@ mod tests {
                 for row in section.rows {
                     let key = row.control.key();
                     if !key.is_empty() {
-                        assert!(seen.insert((page.slug, key)), "duplicate {} in {}", key, page.slug);
+                        assert!(
+                            seen.insert((page.slug, key)),
+                            "duplicate {} in {}",
+                            key,
+                            page.slug
+                        );
                     }
                 }
             }

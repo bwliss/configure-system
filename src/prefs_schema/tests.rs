@@ -47,16 +47,24 @@ fn gates_follow_bar_style_and_launcher_preferences() {
     look.bar.style = "full".to_owned();
     assert!(gate_open(
         &look,
-        Some(PrefGate::Is { key: "barStyle", value: "full" })
+        Some(PrefGate::Is {
+            key: "barStyle",
+            value: "full"
+        })
     ));
     assert!(!gate_open(
         &look,
-        Some(PrefGate::IsNot { key: "barStyle", value: "full" })
+        Some(PrefGate::IsNot {
+            key: "barStyle",
+            value: "full"
+        })
     ));
     look.launcher.mode_bar = false;
     assert!(!gate_open(
         &look,
-        Some(PrefGate::On { key: "launcherModeBar" })
+        Some(PrefGate::On {
+            key: "launcherModeBar"
+        })
     ));
     assert_eq!(current_number(&look, "launcherContentScale"), Some(0.8));
 }
@@ -66,41 +74,66 @@ fn extra_keys_override_and_gate_pages() {
     let look = LookConfig::default();
     let mut extra = Map::new();
     extra.insert("windowGapsIn".to_owned(), Value::from(24.0));
-    extra.insert("glassApp.firefox".to_owned(), Value::Bool(true));
-    extra.insert("glassOpacity.firefox".to_owned(), Value::from(0.45));
     extra.insert("themeId".to_owned(), Value::String("nord".to_owned()));
-    assert_eq!(current_number_with(&look, &extra, "windowGapsIn"), Some(24.0));
-    assert_eq!(current_number_with(&look, &extra, "glassOpacity.firefox"), Some(0.45));
-    assert!(current_bool_with(&look, &extra, "glassApp.firefox").unwrap_or(false));
-    assert_eq!(current_choice_with(&look, &extra, "themeId").as_deref(), Some("nord"));
-    assert!(gate_open_with(
-        &look,
-        &extra,
-        Some(PrefGate::On { key: "glassApp.firefox" })
-    ));
-    assert!(!gate_open_with(
-        &look,
-        &extra,
-        Some(PrefGate::On { key: "glassApp.zen" })
-    ));
-    assert!(gate_reason_with(&look, &extra, Some(PrefGate::On { key: "glassApp.zen" }))
-        .is_some_and(|reason| reason.contains("first")));
-    assert!(gate_reason_with(&look, &extra, Some(PrefGate::On { key: "glassApp.firefox" })).is_none());
-    let browser = PAGES.iter().find(|page| page.slug == "glass").unwrap();
-    assert!(browser.sections.iter().any(|section| section
-        .rows
+    assert_eq!(
+        current_number_with(&look, &extra, "windowGapsIn"),
+        Some(24.0)
+    );
+    assert_eq!(
+        current_choice_with(&look, &extra, "themeId").as_deref(),
+        Some("nord")
+    );
+    // Glass is shell-side only: one locked slider row, no per-app rows.
+    // It now hosts on the merged Appearance page's GLASS section.
+    let glass_section = PAGES
         .iter()
-        .any(|row| row.control.key() == "glassOpacity.firefox")));
+        .find(|page| page.slug == "appearance")
+        .unwrap()
+        .sections
+        .iter()
+        .find(|section| section.title == "GLASS")
+        .expect("GLASS section missing");
+    let rows: Vec<&PrefRow> = glass_section.rows.iter().collect();
+    assert_eq!(
+        rows.iter().map(|row| row.control.key()).collect::<Vec<_>>(),
+        [
+            "glassAmount",
+            "compositorBlurPasses",
+            "compositorBlurRadius"
+        ]
+    );
+    match rows[0].control {
+        PrefControl::Number {
+            key,
+            min,
+            max,
+            step,
+            ..
+        } => {
+            assert_eq!(key, "glassAmount");
+            assert_eq!(min, glass::LEVELS[0].1);
+            assert_eq!(max, glass::LEVELS[3].1);
+            assert!((step - 0.25).abs() < 1e-6);
+        }
+        _ => panic!("glass row must be the locked slider"),
+    }
+    assert!(glass::LEVELS
+        .iter()
+        .all(|(_, blur)| *blur < 0.95 && glass::shell_opacity(*blur) < 0.95));
 }
 
 #[test]
 fn search_finds_pages_and_controls_across_all_settings() {
     let hits = search_settings("accent intensity");
     assert!(!hits.is_empty());
-    assert!(hits.iter().any(|hit| hit.key == "accentPunch"),
-        "expected accent intensity control in {hits:?}");
-    let glass = search_settings("kitty opacity");
-    assert!(glass.iter().any(|hit| hit.page_slug == "glass"));
+    assert!(
+        hits.iter().any(|hit| hit.key == "accentPunch"),
+        "expected accent intensity control in {hits:?}"
+    );
+    let glass = search_settings("shell glass");
+    assert!(glass
+        .iter()
+        .any(|hit| hit.page_slug == "appearance" && hit.key == "glassAmount"));
     let monitors = search_settings("refresh rate monitor");
     assert!(monitors.iter().any(|hit| hit.page_slug == "displays"));
     let users = search_settings("password login");
@@ -108,7 +141,13 @@ fn search_finds_pages_and_controls_across_all_settings() {
     let case = search_settings("ZZZZ-nothing");
     assert!(case.is_empty());
     assert!(search_settings("   ").is_empty());
-    assert_eq!(keys_for_slug("glass").iter().filter(|k| **k == "glassAmount").count(), 1);
+    assert_eq!(
+        keys_for_slug("glass")
+            .iter()
+            .filter(|k| **k == "glassAmount")
+            .count(),
+        1
+    );
     assert!(keys_for_slug("bar").contains(&"barStyle"));
 }
 
@@ -143,7 +182,7 @@ fn font_family_lists_include_unknown_saved_values_and_filter() {
         assert!(current_choice(&look, key).is_some(), "{key}");
         assert!(keys_for_slug("environment").contains(&key), "{key}");
     }
-    let page = PAGES.iter().find(|page| page.slug == "environment").unwrap();
+    let page = PAGES.iter().find(|page| page.slug == "appearance").unwrap();
     let font_rows: Vec<_> = page
         .sections
         .iter()
@@ -155,6 +194,40 @@ fn font_family_lists_include_unknown_saved_values_and_filter() {
         font_rows,
         ["fontFamily", "envAppFont", "envDocumentFont", "envMonoFont"]
     );
+}
+
+#[test]
+fn titlebar_font_list_includes_bundled_families() {
+    let families = font_families_for("titlebarFont", "Inter");
+    for bundled in TITLEBAR_BUNDLED_FAMILIES {
+        assert!(
+            families
+                .iter()
+                .any(|family| family.eq_ignore_ascii_case(bundled)),
+            "missing bundled {bundled}"
+        );
+    }
+    // The saved-but-uninstalled current value stays listed too, and
+    // the merged list stays sorted case-insensitively.
+    assert!(families.iter().any(|family| family == "Inter"));
+    let lowered: Vec<String> = families.iter().map(|f| f.to_lowercase()).collect();
+    let mut sorted = lowered.clone();
+    sorted.sort();
+    assert_eq!(lowered, sorted);
+    // Other font rows keep the plain installed-plus-current list.
+    assert_eq!(
+        font_families_for("fontFamily", "Inter"),
+        font_families_with_current(&installed_font_families(), "Inter")
+    );
+    // The titlebar rows resolve through the schema defaults.
+    let look = LookConfig::default();
+    assert_eq!(
+        current_choice(&look, "titlebarFont").as_deref(),
+        Some("Allo Variable")
+    );
+    assert_eq!(current_number(&look, "titlebarFontSize"), Some(15.0));
+    assert!(keys_for_slug("titlebar").contains(&"titlebarFont"));
+    assert!(keys_for_slug("windows").contains(&"titlebarFont"));
 }
 
 #[test]
@@ -198,8 +271,7 @@ fn application_font_gate_and_gsettings_writes_follow_envtool() {
 
     extra.insert("envFontSync".to_owned(), Value::Bool(true));
     assert!(!gate_open_with(&look, &extra, gate));
-    assert!(gate_reason_with(&look, &extra, gate)
-        .is_some_and(|reason| reason.contains("Turn off")));
+    assert!(gate_reason_with(&look, &extra, gate).is_some_and(|reason| reason.contains("Turn off")));
     assert_eq!(env_app_font(&look, &extra), look.font_family);
     let synced = font_gsettings_write("fontFamily", &look, &extra)
         .expect("synced interface font should write font-name");
@@ -228,14 +300,19 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
     // text size, sync toggle, application font + size, document
     // font, monospace font. Document/monospace sizes are
     // adopted/applied but never exposed (Lucid has no such sliders).
-    let page = PAGES.iter().find(|page| page.slug == "environment").unwrap();
+    // Environment folded into the merged Appearance page: its
+    // sections keep their order and rows at the page tail.
+    let page = PAGES.iter().find(|page| page.slug == "appearance").unwrap();
     let type_section = page
         .sections
         .iter()
         .find(|section| section.title == "TYPE")
         .expect("TYPE section missing");
-    let type_keys: Vec<&str> =
-        type_section.rows.iter().map(|row| row.control.key()).collect();
+    let type_keys: Vec<&str> = type_section
+        .rows
+        .iter()
+        .map(|row| row.control.key())
+        .collect();
     assert_eq!(
         type_keys,
         [
@@ -249,17 +326,20 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
         ]
     );
     // TYPE sits after POINTER and THEMES, before TOOLKITS, and the
-    // THIS MACHINE card with the Re-read action closes the page.
+    // SYSTEM section with the Re-read action closes the merged page.
     let section_titles: Vec<&str> = page.sections.iter().map(|s| s.title).collect();
     assert_eq!(
-        section_titles,
-        ["POINTER", "THEMES", "TYPE", "TOOLKITS", "THIS MACHINE"]
+        &section_titles[section_titles.len() - 5..],
+        ["POINTER", "THEMES", "TYPE", "TOOLKITS", "SYSTEM"]
     );
     let machine = page.sections.last().unwrap();
     assert_eq!(machine.rows.len(), 1);
     assert!(matches!(
         machine.rows[0].control,
-        PrefControl::Action { key: "envReRead", label: "Re-read" }
+        PrefControl::Action {
+            key: "envReRead",
+            label: "Re-read"
+        }
     ));
     // Text size moved here from General (Lucid exposes it only on
     // TYPE): exactly one fontScale control across all pages, and it
@@ -274,13 +354,17 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
         })
         .map(|page| page.slug)
         .collect();
-    assert_eq!(font_scale_pages, ["environment"]);
+    assert_eq!(font_scale_pages, ["appearance"]);
 
     let look = LookConfig::default();
     let extra = Map::new();
     let keys = keys_for_slug("environment");
     for key in ["envFontSync", "envAppFontSize"] {
-        assert_eq!(keys.iter().filter(|candidate| **candidate == key).count(), 1, "{key}");
+        assert_eq!(
+            keys.iter().filter(|candidate| **candidate == key).count(),
+            1,
+            "{key}"
+        );
     }
     for key in ["envDocumentFontSize", "envMonoFontSize"] {
         assert!(
@@ -291,16 +375,31 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
     for key in ["envAppFontSize", "envDocumentFontSize", "envMonoFontSize"] {
         assert!(current_number(&look, key).is_some(), "{key}");
     }
-    assert_eq!(current_number_with(&look, &extra, "envAppFontSize"), Some(11.0));
-    assert_eq!(current_number_with(&look, &extra, "envDocumentFontSize"), Some(11.0));
-    assert_eq!(current_number_with(&look, &extra, "envMonoFontSize"), Some(10.0));
+    assert_eq!(
+        current_number_with(&look, &extra, "envAppFontSize"),
+        Some(11.0)
+    );
+    assert_eq!(
+        current_number_with(&look, &extra, "envDocumentFontSize"),
+        Some(11.0)
+    );
+    assert_eq!(
+        current_number_with(&look, &extra, "envMonoFontSize"),
+        Some(10.0)
+    );
     // Adopted doc/mono sizes still resolve and display through extra
     // even though no control edits them (see env_fonts adoption).
     let mut adopted = Map::new();
     adopted.insert("envDocumentFontSize".to_owned(), Value::from(12));
     adopted.insert("envMonoFontSize".to_owned(), Value::from(9));
-    assert_eq!(current_number_with(&look, &adopted, "envDocumentFontSize"), Some(12.0));
-    assert_eq!(current_number_with(&look, &adopted, "envMonoFontSize"), Some(9.0));
+    assert_eq!(
+        current_number_with(&look, &adopted, "envDocumentFontSize"),
+        Some(12.0)
+    );
+    assert_eq!(
+        current_number_with(&look, &adopted, "envMonoFontSize"),
+        Some(9.0)
+    );
     // Lucid defaults: synced off, toolkit scopes on, not yet adopted.
     assert_eq!(current_bool_with(&look, &extra, "envFontSync"), Some(false));
     assert_eq!(current_bool_with(&look, &extra, "envAdopted"), Some(false));
@@ -337,10 +436,7 @@ fn font_choices_persist_through_extra_and_reload() {
     // look with that extra must surface the same three values (this is
     // the save -> reload path choose_font_family relies on), and reset
     // clears them back to the shipped defaults.
-    let dir = std::env::temp_dir().join(format!(
-        "bwliss-font-persist-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("bwliss-font-persist-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let prefs_path = dir.join("prefs.json");
     let blur_path = dir.join("blur.json");
@@ -358,7 +454,10 @@ fn font_choices_persist_through_extra_and_reload() {
         Value::String("Fira Code".to_owned()),
     );
     let look = LookConfig::load_from_with_extra(&prefs_path, &blur_path, &extra);
-    assert_eq!(current_choice(&look, "fontFamily").as_deref(), Some("Inter"));
+    assert_eq!(
+        current_choice(&look, "fontFamily").as_deref(),
+        Some("Inter")
+    );
     assert_eq!(
         current_choice(&look, "envDocumentFont").as_deref(),
         Some("Geist")
@@ -376,8 +475,7 @@ fn font_choices_persist_through_extra_and_reload() {
     for key in ["fontFamily", "envDocumentFont", "envMonoFont"] {
         assert!(reset_preference(&mut prefs, key), "{key}");
     }
-    let reset_look =
-        LookConfig::load_from_with_extra(&prefs_path, &blur_path, &prefs.extra);
+    let reset_look = LookConfig::load_from_with_extra(&prefs_path, &blur_path, &prefs.extra);
     let defaults = LookConfig::default();
     for key in ["fontFamily", "envDocumentFont", "envMonoFont"] {
         assert_eq!(
@@ -398,8 +496,7 @@ fn installed_font_families_are_sorted_and_unique() {
     for pair in families.windows(2) {
         assert!(
             pair[0].to_lowercase() < pair[1].to_lowercase()
-                || (pair[0].to_lowercase() == pair[1].to_lowercase()
-                    && pair[0] < pair[1]),
+                || (pair[0].to_lowercase() == pair[1].to_lowercase() && pair[0] < pair[1]),
             "families not sorted/deduped around {:?} {:?}",
             pair[0],
             pair[1]
@@ -414,9 +511,15 @@ fn installed_font_families_are_sorted_and_unique() {
 fn reset_helpers_clear_page_preferences() {
     use crate::preferences::Preferences;
     let mut prefs = Preferences::default();
-    prefs.extra.insert("glassAmount".to_owned(), Value::from(0.5));
-    prefs.extra.insert("filesGlassOverride".to_owned(), Value::Bool(true));
-    prefs.extra.insert("barAutoHide".to_owned(), Value::Bool(true));
+    prefs
+        .extra
+        .insert("glassAmount".to_owned(), Value::from(0.5));
+    prefs
+        .extra
+        .insert("filesGlassOverride".to_owned(), Value::Bool(true));
+    prefs
+        .extra
+        .insert("barAutoHide".to_owned(), Value::Bool(true));
     prefs.extra.insert("keep".to_owned(), Value::from(7));
     assert!(reset_preference(&mut prefs, "glassAmount"));
     assert!(!prefs.extra.contains_key("glassAmount"));
@@ -424,8 +527,13 @@ fn reset_helpers_clear_page_preferences() {
     assert!(reset_page_preferences(&mut prefs, "bar"));
     assert!(!prefs.extra.contains_key("barAutoHide"));
     assert!(prefs.extra.contains_key("keep"));
+    prefs
+        .extra
+        .insert("glassAmount".to_owned(), Value::from(0.4));
     assert!(reset_page_preferences(&mut prefs, "glass"));
-    assert!(!prefs.extra.contains_key("filesGlassOverride"));
+    assert!(!prefs.extra.contains_key("glassAmount"));
+    // Legacy per-app keys are no longer glass-page keys: preserved, ignored.
+    assert!(prefs.extra.contains_key("filesGlassOverride"));
     prefs.compact_bar = true;
     assert!(reset_page_preferences(&mut prefs, "general"));
     assert!(!prefs.compact_bar);
@@ -473,7 +581,10 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
     assert_eq!(options_of("shotPreview"), ["preview", "notify", "none"]);
     assert_eq!(options_of("recordCountdown"), ["0", "3", "5", "10"]);
     assert_eq!(options_of("recordFps"), ["0", "30", "60"]);
-    assert_eq!(options_of("recordEncoder"), ["auto", "hardware", "software"]);
+    assert_eq!(
+        options_of("recordEncoder"),
+        ["auto", "hardware", "software"]
+    );
 
     let look = LookConfig::default();
     let extra = Map::new();
@@ -493,7 +604,10 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
         current_choice_with(&look, &extra, "recordFps").as_deref(),
         Some("0")
     );
-    assert_eq!(current_number_with(&look, &extra, "shotPreviewSeconds"), Some(6.0));
+    assert_eq!(
+        current_number_with(&look, &extra, "shotPreviewSeconds"),
+        Some(6.0)
+    );
     for key in ["shotSaveFile", "shotRoundWindows", "shotLoupe"] {
         assert_eq!(current_bool_with(&look, &extra, key), Some(true), "{key}");
     }
@@ -501,7 +615,10 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
     // on the card being shown).
     assert_eq!(
         pref_gate_for_key("shotPreviewSeconds"),
-        Some(PrefGate::Is { key: "shotPreview", value: "preview" })
+        Some(PrefGate::Is {
+            key: "shotPreview",
+            value: "preview"
+        })
     );
 }
 
@@ -532,12 +649,24 @@ fn capture_reset_clears_canonical_folder_and_legacy_keys() {
     let mut prefs = crate::preferences::Preferences {
         extra: [
             ("shotPreview".to_owned(), Value::String("none".to_owned())),
-            ("shotFolder".to_owned(), Value::String("/tmp/shots".to_owned())),
-            ("recordFolder".to_owned(), Value::String("/tmp/rec".to_owned())),
-            ("shotOcrLang".to_owned(), Value::String("eng+deu".to_owned())),
+            (
+                "shotFolder".to_owned(),
+                Value::String("/tmp/shots".to_owned()),
+            ),
+            (
+                "recordFolder".to_owned(),
+                Value::String("/tmp/rec".to_owned()),
+            ),
+            (
+                "shotOcrLang".to_owned(),
+                Value::String("eng+deu".to_owned()),
+            ),
             ("captureAfter".to_owned(), Value::String("copy".to_owned())),
             ("captureMagnifier".to_owned(), Value::Bool(false)),
-            ("captureEncoder".to_owned(), Value::String("vaapi".to_owned())),
+            (
+                "captureEncoder".to_owned(),
+                Value::String("vaapi".to_owned()),
+            ),
             ("keep".to_owned(), Value::from(3)),
         ]
         .into_iter()
@@ -582,7 +711,10 @@ fn dock_page_and_key_reset_clear_persisted_hide_booleans() {
         extra: [
             ("dockAutoHide".to_owned(), Value::Bool(true)),
             ("dockDynamicHide".to_owned(), Value::Bool(true)),
-            ("dockHideMode".to_owned(), Value::String("dynamic".to_owned())),
+            (
+                "dockHideMode".to_owned(),
+                Value::String("dynamic".to_owned()),
+            ),
             ("barStyle".to_owned(), Value::String("full".to_owned())),
         ]
         .into_iter()
@@ -613,7 +745,10 @@ fn dock_page_and_key_reset_clear_persisted_hide_booleans() {
 fn notifications_page_reset_clears_lucid_notif_keys_only() {
     // Lucid's `notifKeys`: every notification preference except the
     // seen-apps list, which a reset keeps.
-    assert_eq!(keys_for_slug("notifications").len(), NOTIFICATION_RESET_KEYS.len());
+    assert_eq!(
+        keys_for_slug("notifications").len(),
+        NOTIFICATION_RESET_KEYS.len()
+    );
     let mut prefs = crate::preferences::Preferences {
         extra: NOTIFICATION_RESET_KEYS
             .iter()
@@ -623,7 +758,15 @@ fn notifications_page_reset_clears_lucid_notif_keys_only() {
         ..Default::default()
     };
     assert!(reset_page_preferences(&mut prefs, "notifications"));
-    assert!(prefs.extra.is_empty() || prefs.extra.keys().all(|key| key == "notifSeenApps" || key == "keep"), "{:?}", prefs.extra.keys().collect::<Vec<_>>());
+    assert!(
+        prefs.extra.is_empty()
+            || prefs
+                .extra
+                .keys()
+                .all(|key| key == "notifSeenApps" || key == "keep"),
+        "{:?}",
+        prefs.extra.keys().collect::<Vec<_>>()
+    );
     assert_eq!(prefs.extra.get("notifSeenApps"), Some(&Value::from(1)));
     assert_eq!(prefs.extra.get("keep"), Some(&Value::from(1)));
     assert!(!keys_for_slug("notifications").contains(&"notifSeenApps"));

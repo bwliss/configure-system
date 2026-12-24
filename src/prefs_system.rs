@@ -88,8 +88,8 @@ pub const KIND_ENVIRONMENT: CommandSpec = CommandSpec::new("printenv", &[]);
 /// Normalize Lucid-style `fill: 80%` or JSON-ish text into a percent.
 pub fn parse_percent(raw: &str) -> Option<u8> {
     let trimmed = raw.trim().trim_end_matches('%');
-    let trimmed = trimmed
-        .trim_start_matches(|ch: char| !(ch.is_ascii_digit() || ch == '-' || ch == '+'));
+    let trimmed =
+        trimmed.trim_start_matches(|ch: char| !(ch.is_ascii_digit() || ch == '-' || ch == '+'));
     let value = trimmed.parse::<f32>().ok()?;
     if !value.is_finite() {
         return None;
@@ -385,7 +385,11 @@ fn mount_count() -> usize {
     read_str("/proc/mounts")
         .map(|text| {
             text.lines()
-                .filter(|line| line.split_whitespace().next().is_some_and(|dev| dev.starts_with('/')))
+                .filter(|line| {
+                    line.split_whitespace()
+                        .next()
+                        .is_some_and(|dev| dev.starts_with('/'))
+                })
                 .count()
         })
         .unwrap_or(0)
@@ -441,7 +445,10 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
         "displays" => {
             let outputs = drm_outputs();
             if outputs.is_empty() {
-                cards.push(("Displays".to_owned(), "No DRM outputs reported by the kernel.".to_owned()));
+                cards.push((
+                    "Displays".to_owned(),
+                    "No DRM outputs reported by the kernel.".to_owned(),
+                ));
             } else {
                 for line in outputs {
                     let (name, detail) = line.split_once(':').unwrap_or((&line, ""));
@@ -455,14 +462,31 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
                 .and_then(|text| Some(parse_passwd(&text)))
                 .unwrap_or_default();
             for account in passwd {
-                let admin = if account.uid == 0 { " · administrator" } else { "" };
+                let admin = if account.uid == 0 {
+                    " · administrator"
+                } else {
+                    ""
+                };
                 cards.push((
                     account.name.clone(),
-                    format!("uid {}{} · {}{}", account.uid, admin, account.home, if account.shell.is_empty() { String::new() } else { format!(" · {}", account.shell) }),
+                    format!(
+                        "uid {}{} · {}{}",
+                        account.uid,
+                        admin,
+                        account.home,
+                        if account.shell.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" · {}", account.shell)
+                        }
+                    ),
                 ));
             }
             if cards.is_empty() {
-                cards.push(("Accounts".to_owned(), "No accounts could be read.".to_owned()));
+                cards.push((
+                    "Accounts".to_owned(),
+                    "No accounts could be read.".to_owned(),
+                ));
             }
         }
         "sound" => {
@@ -472,7 +496,10 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
                 }
             }
             if let Some(text) = read_str("/proc/asound/pcm") {
-                cards.push(("PCM devices".to_owned(), format!("{} streams", text.lines().count())));
+                cards.push((
+                    "PCM devices".to_owned(),
+                    format!("{} streams", text.lines().count()),
+                ));
             }
             let pulse = std::env::var_os("XDG_RUNTIME_DIR")
                 .map(|dir| Path::new(&dir).join("pulse/native").exists())
@@ -493,7 +520,10 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
         "bluetooth" => {
             let adapters = bluetooth_adapters();
             if adapters.is_empty() {
-                cards.push(("Bluetooth".to_owned(), "No Bluetooth adapters found.".to_owned()));
+                cards.push((
+                    "Bluetooth".to_owned(),
+                    "No Bluetooth adapters found.".to_owned(),
+                ));
             } else {
                 for adapter in adapters {
                     cards.push(("Adapter".to_owned(), adapter));
@@ -503,7 +533,10 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
         "network" => {
             let interfaces = net_interfaces();
             if interfaces.is_empty() {
-                cards.push(("Network".to_owned(), "No network interfaces found.".to_owned()));
+                cards.push((
+                    "Network".to_owned(),
+                    "No network interfaces found.".to_owned(),
+                ));
             } else {
                 for line in interfaces {
                     let (name, state) = line.split_once(':').unwrap_or((&line, ""));
@@ -521,17 +554,19 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
             let ac = std::fs::read_dir("/sys/class/power_supply")
                 .ok()
                 .map(|entries| {
-                    entries
-                        .flatten()
-                        .any(|e| {
-                            read_bounded(&e.path().join("type"))
-                                .is_some_and(|t| t.trim().eq_ignore_ascii_case("Mains"))
-                        })
+                    entries.flatten().any(|e| {
+                        read_bounded(&e.path().join("type"))
+                            .is_some_and(|t| t.trim().eq_ignore_ascii_case("Mains"))
+                    })
                 })
                 .unwrap_or(false);
             cards.push((
                 "Power supply".to_owned(),
-                if ac { "Mains adapter present".to_owned() } else { "No mains adapter reported".to_owned() },
+                if ac {
+                    "Mains adapter present".to_owned()
+                } else {
+                    "No mains adapter reported".to_owned()
+                },
             ));
             if let Some(mem) = memory_line() {
                 cards.push(("Memory".to_owned(), mem));
@@ -549,20 +584,35 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
             }
         }
         "startup" => {
-            cards.push(("Login apps".to_owned(), format!("{} autostart entries found", autostart_entries())));
+            cards.push((
+                "Login apps".to_owned(),
+                format!("{} autostart entries found", autostart_entries()),
+            ));
             cards.push((
                 "Environment".to_owned(),
-                format!("{} variables visible to the shell", std::env::vars_os().count()),
+                format!(
+                    "{} variables visible to the shell",
+                    std::env::vars_os().count()
+                ),
             ));
             let shell = std::env::var("SHELL").unwrap_or_else(|_| "unknown".to_owned());
             cards.push(("Login shell".to_owned(), shell));
         }
         "storage" => {
-            cards.push(("Mounted filesystems".to_owned(), format!("{} mounts", mount_count())));
+            cards.push((
+                "Mounted filesystems".to_owned(),
+                format!("{} mounts", mount_count()),
+            ));
             if let Some(text) = read_str("/proc/mounts") {
-                for line in text.lines().filter(|l| {
-                    l.split_whitespace().next().is_some_and(|dev| dev.starts_with("/dev/"))
-                }).take(8) {
+                for line in text
+                    .lines()
+                    .filter(|l| {
+                        l.split_whitespace()
+                            .next()
+                            .is_some_and(|dev| dev.starts_with("/dev/"))
+                    })
+                    .take(8)
+                {
                     let mut cols = line.split_whitespace();
                     let dev = cols.next().unwrap_or("");
                     let mount = cols.next().unwrap_or("");
@@ -579,12 +629,13 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
             if let Some(os) = os {
                 cards.push(("System".to_owned(), os));
             }
-            let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "not set".to_owned());
+            let desktop =
+                std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "not set".to_owned());
             cards.push(("Desktop".to_owned(), desktop));
-            let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "wayland".to_owned());
+            let session =
+                std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "wayland".to_owned());
             cards.push(("Session".to_owned(), session));
-            let cursor = std::env::var("XCURSOR_THEME").unwrap_or_else(|_| "Bibata-Modern".to_owned());
-            cards.push(("Cursor theme".to_owned(), cursor));
+            cards.push(("Cursor theme".to_owned(), detect_cursor_theme()));
             let home = std::env::var("HOME").unwrap_or_default();
             let theme_dir = Path::new(&home).join(".themes");
             let icons_dir = Path::new(&home).join(".icons");
@@ -593,10 +644,18 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
                     .map(|entries| entries.flatten().count())
                     .unwrap_or(0)
             };
-            cards.push(("Installed themes".to_owned(), format!("{} cursor/GTK · {} icon themes", count(&theme_dir), count(&icons_dir))));
+            cards.push((
+                "Installed themes".to_owned(),
+                format!(
+                    "{} cursor/GTK · {} icon themes",
+                    count(&theme_dir),
+                    count(&icons_dir)
+                ),
+            ));
         }
         "kdeconnect" => {
-            let has_cli = Path::new("/usr/bin/kdeconnect-cli").exists() || Path::new("/bin/kdeconnect-cli").exists();
+            let has_cli = Path::new("/usr/bin/kdeconnect-cli").exists()
+                || Path::new("/bin/kdeconnect-cli").exists();
             let daemon = std::env::var_os("HOME")
                 .map(|home| Path::new(&home).join(".config/kdeconnect").exists())
                 .unwrap_or(false);
@@ -610,7 +669,11 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
             ));
             cards.push((
                 "Pairing config".to_owned(),
-                if daemon { "~/.config/kdeconnect found".to_owned() } else { "No KDE Connect config yet".to_owned() },
+                if daemon {
+                    "~/.config/kdeconnect found".to_owned()
+                } else {
+                    "No KDE Connect config yet".to_owned()
+                },
             ));
         }
         "about" | "general" => {
@@ -623,7 +686,8 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
             if let Some(os) = read_str("/etc/os-release").and_then(|text| parse_os_name(&text)) {
                 cards.push(("Compositor host".to_owned(), os));
             }
-            let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unknown".to_owned());
+            let desktop =
+                std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unknown".to_owned());
             cards.push(("Session".to_owned(), desktop));
             if let Some(cpu) = read_str("/proc/cpuinfo").and_then(|text| parse_cpu_model(&text)) {
                 cards.push(("Processor".to_owned(), cpu));
@@ -635,11 +699,19 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
             let videos = Path::new(&home).join("Videos");
             cards.push((
                 "Pictures".to_owned(),
-                if pictures.is_dir() { pictures.display().to_string() } else { "Folder not found".to_owned() },
+                if pictures.is_dir() {
+                    pictures.display().to_string()
+                } else {
+                    "Folder not found".to_owned()
+                },
             ));
             cards.push((
                 "Videos".to_owned(),
-                if videos.is_dir() { videos.display().to_string() } else { "Folder not found".to_owned() },
+                if videos.is_dir() {
+                    videos.display().to_string()
+                } else {
+                    "Folder not found".to_owned()
+                },
             ));
         }
         "theme" | "colours" | "palettes" => {
@@ -659,6 +731,100 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
         _ => {}
     }
     cards
+}
+
+/// Parse an INI value for `key` (ignoring comments and trimming quotes).
+pub fn parse_ini_value(raw: &str, key: &str) -> Option<String> {
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty()
+            || trimmed.starts_with('#')
+            || trimmed.starts_with(';')
+            || trimmed.starts_with('[')
+        {
+            continue;
+        }
+        let Some((lhs, rhs)) = trimmed.split_once('=') else {
+            continue;
+        };
+        if lhs.trim() == key {
+            let value = rhs.trim().trim_matches('"').trim_matches('\'').trim();
+            if !value.is_empty() {
+                return Some(value.to_owned());
+            }
+        }
+    }
+    None
+}
+
+/// Normalize a cursor theme name, ignoring blank or generic placeholder values.
+fn clean_cursor_theme(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().trim_matches('\'').trim_matches('"').trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+        None
+    } else {
+        Some(trimmed.to_owned())
+    }
+}
+
+/// Detect the active cursor theme without assuming a specific theme name.
+pub fn detect_cursor_theme() -> String {
+    for var in ["XCURSOR_THEME", "HYPRCURSOR_THEME"] {
+        if let Ok(value) = std::env::var(var) {
+            if let Some(theme) = clean_cursor_theme(&value) {
+                return theme;
+            }
+        }
+    }
+    if let Ok(out) = run_command(
+        &CommandSpec::new(
+            "gsettings",
+            &["get", "org.gnome.desktop.interface", "cursor-theme"],
+        ),
+        Duration::from_millis(500),
+    ) {
+        if let Some(theme) = clean_cursor_theme(&out) {
+            return theme;
+        }
+    }
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let xdg_config = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|value| !value.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| home.as_ref().map(|h| h.join(".config")));
+    if let Some(config) = xdg_config {
+        for rel in ["gtk-4.0/settings.ini", "gtk-3.0/settings.ini"] {
+            if let Some(text) = read_str(&config.join(rel).to_string_lossy()) {
+                if let Some(theme) = parse_ini_value(&text, "gtk-cursor-theme-name")
+                    .and_then(|raw| clean_cursor_theme(&raw))
+                {
+                    return theme;
+                }
+            }
+        }
+    }
+    let xdg_data = std::env::var_os("XDG_DATA_HOME")
+        .filter(|value| !value.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| home.as_ref().map(|h| h.join(".local/share")));
+    let mut icon_roots = Vec::new();
+    if let Some(h) = &home {
+        icon_roots.push(h.join(".icons"));
+    }
+    if let Some(data) = &xdg_data {
+        icon_roots.push(data.join("icons"));
+    }
+    icon_roots.push(std::path::PathBuf::from("/usr/share/icons"));
+    for root in icon_roots {
+        if let Some(text) = read_str(&root.join("default/index.theme").to_string_lossy()) {
+            if let Some(theme) = parse_ini_value(&text, "Inherits")
+                .and_then(|raw| raw.split(',').next().and_then(clean_cursor_theme))
+            {
+                return theme;
+            }
+        }
+    }
+    "Not set".to_owned()
 }
 
 /// Parse newline/comma separated window classes reported by the compositor.
@@ -717,7 +883,10 @@ mod tests {
         assert_eq!(cards, vec!["HDA Intel PCH"]);
         let df = "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/nvme0n1p1 100 50 50 50% /\n/dev/loop0 1 1 0 100% /snap\n";
         assert_eq!(parse_df_usage(df), vec![("/".to_owned(), 50)]);
-        assert_eq!(parse_nmcli_status("connected\\:home"), Some("connected · home".to_owned()));
+        assert_eq!(
+            parse_nmcli_status("connected\\:home"),
+            Some("connected · home".to_owned())
+        );
         assert_eq!(
             parse_window_classes("Firefox, kitty\nFirefox,  zen "),
             vec!["Firefox".to_owned(), "kitty".to_owned(), "zen".to_owned()]
@@ -730,10 +899,28 @@ mod tests {
     #[test]
     fn info_cards_cover_all_pages_without_panicking() {
         for slug in [
-            "displays", "users", "sound", "bluetooth", "network", "power", "idle",
-            "lock", "startup", "storage", "environment", "kdeconnect", "about",
-            "windows", "workspaces", "titlebar", "genie", "contextmenus", "capture",
-            "theme", "colours", "palettes",
+            "displays",
+            "users",
+            "sound",
+            "bluetooth",
+            "network",
+            "power",
+            "idle",
+            "lock",
+            "startup",
+            "storage",
+            "environment",
+            "kdeconnect",
+            "about",
+            "windows",
+            "workspaces",
+            "titlebar",
+            "genie",
+            "contextmenus",
+            "capture",
+            "theme",
+            "colours",
+            "palettes",
         ] {
             let cards = info_cards(slug);
             assert!(!cards.is_empty(), "{slug} has no cards");
@@ -743,11 +930,41 @@ mod tests {
 
     #[test]
     fn command_runner_handles_success_missing_and_timeout() {
-        let ok = run_command(&CommandSpec::new("sh", &["-c", "printf hi"]), Duration::from_secs(2));
+        let ok = run_command(
+            &CommandSpec::new("sh", &["-c", "printf hi"]),
+            Duration::from_secs(2),
+        );
         assert_eq!(ok.as_deref(), Ok("hi"));
-        let missing = run_command(&CommandSpec::new("bwliss-definitely-not-a-command", &[]), Duration::from_secs(1));
+        let missing = run_command(
+            &CommandSpec::new("bwliss-definitely-not-a-command", &[]),
+            Duration::from_secs(1),
+        );
         assert!(missing.is_err());
-        let slow = run_command(&CommandSpec::new("sh", &["-c", "sleep 2"]), Duration::from_millis(20));
+        let slow = run_command(
+            &CommandSpec::new("sh", &["-c", "sleep 2"]),
+            Duration::from_millis(20),
+        );
         assert!(slow.is_err());
+    }
+
+    #[test]
+    fn parses_cursor_theme_ini_and_ignores_default_placeholder() {
+        let gtk = "[Settings]\n# comment\ngtk-cursor-theme-name=Otto-MacTahoe\n";
+        assert_eq!(
+            parse_ini_value(gtk, "gtk-cursor-theme-name").as_deref(),
+            Some("Otto-MacTahoe")
+        );
+        let index = "[Icon Theme]\nInherits=Breeze_Snow,Adwaita\n";
+        let inherits = parse_ini_value(index, "Inherits")
+            .and_then(|raw| raw.split(',').next().and_then(clean_cursor_theme));
+        assert_eq!(inherits.as_deref(), Some("Breeze_Snow"));
+        assert_eq!(clean_cursor_theme("'default'"), None);
+        assert_eq!(clean_cursor_theme(""), None);
+        assert_eq!(
+            clean_cursor_theme("'Otto-MacTahoe'").as_deref(),
+            Some("Otto-MacTahoe")
+        );
+        let detected = detect_cursor_theme();
+        assert!(!detected.is_empty());
     }
 }

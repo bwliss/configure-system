@@ -80,6 +80,14 @@ pub struct LucidPrefs {
     pub motion_scale: f32,
     pub jelly_motion: bool,
     pub jelly_amount: f32,
+    pub power_show_percentage: bool,
+    pub context_menu_styled: bool,
+    pub context_menu_follow_theme: bool,
+    pub context_menu_opacity: f32,
+    pub context_menu_radius: f32,
+    pub context_menu_pill_radius: f32,
+    pub context_menu_row_height: f32,
+    pub context_menu_min_width: f32,
     pub bar_motion_scale: f32,
     pub font_family: String,
     pub document_font: String,
@@ -216,8 +224,16 @@ impl Default for LucidPrefs {
             surface_darkness: -1.0,
             surface_tint: -1.0,
             motion_scale: 1.0,
-            jelly_motion: true,
-            jelly_amount: 1.0,
+            jelly_motion: false,
+            jelly_amount: 0.0,
+            power_show_percentage: true,
+            context_menu_styled: true,
+            context_menu_follow_theme: true,
+            context_menu_opacity: 1.0,
+            context_menu_radius: 14.0,
+            context_menu_pill_radius: 9.0,
+            context_menu_row_height: 32.0,
+            context_menu_min_width: 190.0,
             bar_motion_scale: 1.35,
             font_family: "Allo Variable".to_owned(),
             document_font: "Inter".to_owned(),
@@ -326,7 +342,7 @@ impl Default for LucidPrefs {
             dock_icon_tint: true,
             dock_icon_tint_amount: 0.85,
             dock_icon_tint_mono: false,
-            dock_visualiser_enabled: true,
+            dock_visualiser_enabled: false,
             dock_visualiser_height: 140.0,
             dock_visualiser_density: "fine".to_owned(),
             dock_visualiser_tint: "accent".to_owned(),
@@ -353,10 +369,7 @@ fn get_f32(object: &serde_json::Map<String, Value>, key: &str, default: f32) -> 
 }
 
 fn get_bool(object: &serde_json::Map<String, Value>, key: &str, default: bool) -> bool {
-    object
-        .get(key)
-        .and_then(Value::as_bool)
-        .unwrap_or(default)
+    object.get(key).and_then(Value::as_bool).unwrap_or(default)
 }
 
 fn get_u32(
@@ -401,6 +414,22 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
         motion_scale: get_f32(object, "motionScale", d.motion_scale),
         jelly_motion: get_bool(object, "jellyMotion", d.jelly_motion),
         jelly_amount: get_f32(object, "jellyAmount", d.jelly_amount),
+        power_show_percentage: get_bool(object, "powerShowPercentage", d.power_show_percentage),
+        context_menu_styled: get_bool(object, "contextMenuStyled", d.context_menu_styled),
+        context_menu_follow_theme: get_bool(
+            object,
+            "contextMenuFollowTheme",
+            d.context_menu_follow_theme,
+        ),
+        context_menu_opacity: get_f32(object, "contextMenuOpacity", d.context_menu_opacity),
+        context_menu_radius: get_f32(object, "contextMenuRadius", d.context_menu_radius),
+        context_menu_pill_radius: get_f32(
+            object,
+            "contextMenuPillRadius",
+            d.context_menu_pill_radius,
+        ),
+        context_menu_row_height: get_f32(object, "contextMenuRowHeight", d.context_menu_row_height),
+        context_menu_min_width: get_f32(object, "contextMenuMinWidth", d.context_menu_min_width),
         bar_motion_scale: get_f32(object, "barMotionScale", d.bar_motion_scale),
         font_family: get_string(object, "fontFamily", &d.font_family),
         document_font: get_string(object, "envDocumentFont", &d.document_font),
@@ -469,11 +498,7 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
         units: get_string(object, "units", &d.units),
 
         launcher_width: get_string(object, "launcherWidth", &d.launcher_width),
-        launcher_content_scale: get_f32(
-            object,
-            "launcherContentScale",
-            d.launcher_content_scale,
-        ),
+        launcher_content_scale: get_f32(object, "launcherContentScale", d.launcher_content_scale),
         launcher_density: get_string(object, "launcherDensity", &d.launcher_density),
         launcher_mode_bar: get_bool(object, "launcherModeBar", d.launcher_mode_bar),
         launcher_search_position: get_string(
@@ -486,11 +511,7 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
             "launcherFrequentFirst",
             d.launcher_frequent_first,
         ),
-        launcher_action_hints: get_bool(
-            object,
-            "launcherActionHints",
-            d.launcher_action_hints,
-        ),
+        launcher_action_hints: get_bool(object, "launcherActionHints", d.launcher_action_hints),
         launcher_app_descriptions: get_bool(
             object,
             "launcherAppDescriptions",
@@ -503,27 +524,11 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
             d.launcher_settings_results,
         ),
         launcher_windows: get_bool(object, "launcherWindows", d.launcher_windows),
-        launcher_app_actions: get_bool(
-            object,
-            "launcherAppActions",
-            d.launcher_app_actions,
-        ),
+        launcher_app_actions: get_bool(object, "launcherAppActions", d.launcher_app_actions),
         launcher_web_row: get_bool(object, "launcherWebRow", d.launcher_web_row),
-        launcher_address_first: get_bool(
-            object,
-            "launcherAddressFirst",
-            d.launcher_address_first,
-        ),
-        launcher_power_search: get_bool(
-            object,
-            "launcherPowerSearch",
-            d.launcher_power_search,
-        ),
-        launcher_power_chips: get_bool(
-            object,
-            "launcherPowerChips",
-            d.launcher_power_chips,
-        ),
+        launcher_address_first: get_bool(object, "launcherAddressFirst", d.launcher_address_first),
+        launcher_power_search: get_bool(object, "launcherPowerSearch", d.launcher_power_search),
+        launcher_power_chips: get_bool(object, "launcherPowerChips", d.launcher_power_chips),
 
         wallpaper_folder: get_string(object, "wallpaperFolder", &d.wallpaper_folder),
         dock_enabled: get_bool(object, "dockEnabled", d.dock_enabled),
@@ -554,11 +559,7 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
             "dockVisualiserEnabled",
             d.dock_visualiser_enabled,
         ),
-        dock_visualiser_height: get_f32(
-            object,
-            "dockVisualiserHeight",
-            d.dock_visualiser_height,
-        ),
+        dock_visualiser_height: get_f32(object, "dockVisualiserHeight", d.dock_visualiser_height),
         dock_visualiser_density: get_string(
             object,
             "dockVisualiserDensity",
@@ -601,10 +602,7 @@ pub fn parse_blur(bytes: &[u8]) -> Result<f32, LookError> {
 /// Overlays Bwliss preference overrides onto a Lucid prefs JSON object.
 /// An unreadable base document degrades to an empty object so overrides still
 /// apply with Lucid defaults.
-fn merged_lucid_bytes(
-    base: &[u8],
-    extra: &serde_json::Map<String, Value>,
-) -> Vec<u8> {
+fn merged_lucid_bytes(base: &[u8], extra: &serde_json::Map<String, Value>) -> Vec<u8> {
     let mut object = serde_json::from_slice::<Value>(base)
         .ok()
         .and_then(|value| match value {
@@ -805,6 +803,44 @@ impl BarLook {
     }
 }
 
+/// Context-menu surface metrics (Lucid `ContextMenu.qml` shape
+/// prefs; used by the shell's dock/tray context menus).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContextMenuLook {
+    pub styled: bool,
+    pub follow_theme: bool,
+    /// Whole-menu fade, border and text included (`0.3..=1.0`).
+    pub opacity: f32,
+    /// Card corner radius in Lucid authored pixels.
+    pub radius: f32,
+    /// Hover/pressed row pill radius in authored pixels.
+    pub pill_radius: f32,
+    /// Row height in authored pixels.
+    pub row_height: f32,
+    /// Smallest card width in authored pixels.
+    pub min_width: f32,
+}
+
+impl ContextMenuLook {
+    fn from_prefs(p: &LucidPrefs) -> Self {
+        Self {
+            styled: p.context_menu_styled,
+            follow_theme: p.context_menu_follow_theme,
+            opacity: clamp_or(p.context_menu_opacity, 1.0, 0.3, 1.0),
+            radius: clamp_or(p.context_menu_radius, 14.0, 0.0, 32.0),
+            pill_radius: clamp_or(p.context_menu_pill_radius, 9.0, 0.0, 20.0),
+            row_height: clamp_or(p.context_menu_row_height, 32.0, 20.0, 64.0),
+            min_width: clamp_or(p.context_menu_min_width, 190.0, 120.0, 400.0),
+        }
+    }
+}
+
+impl Default for ContextMenuLook {
+    fn default() -> Self {
+        Self::from_prefs(&LucidPrefs::default())
+    }
+}
+
 /// Parsed and normalized dock appearance/configuration.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DockLook {
@@ -941,7 +977,9 @@ fn parse_bar_layout(raw: &str) -> BarZones {
             let Some(id) = item.as_str().map(str::trim).filter(|id| !id.is_empty()) else {
                 continue;
             };
-            if !BAR_MODULE_CATALOGUE.iter().any(|(known, _, _)| *known == id)
+            if !BAR_MODULE_CATALOGUE
+                .iter()
+                .any(|(known, _, _)| *known == id)
                 || seen.contains(&id)
             {
                 continue;
@@ -971,9 +1009,8 @@ fn parse_bar_layout(raw: &str) -> BarZones {
 /// Normalized Lucid look configuration consumed by Bwliss scenes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LookConfig {
-    pub files_glass_override: bool,
-    pub files_glass_opacity: f32,
-    /// Blur slider value (`0..=1`).
+    /// Blur slider value, snapped to a locked Glass level
+    /// (`prefs_schema::glass::LEVELS`); always below 0.95.
     pub blur: f32,
     /// `clamp(1 - blur * 0.85, 0, 1)` — Lucid `Theme.bg` alpha.
     pub glass_alpha: f32,
@@ -1000,6 +1037,7 @@ pub struct LookConfig {
     pub surface_darkness: f32,
     pub surface_tint: f32,
     pub osd_style: String,
+    pub power_show_percentage: bool,
     pub week_start_monday: bool,
     pub clock_world_zones: String,
     pub system_header_buttons: String,
@@ -1007,6 +1045,7 @@ pub struct LookConfig {
     pub dock: DockLook,
     pub launcher: LauncherLook,
     pub bar: BarLook,
+    pub context_menu: ContextMenuLook,
 }
 
 /// Lucid launcher panel, content and result preferences.
@@ -1087,12 +1126,7 @@ impl LookConfig {
             finite_or(prefs.ui_scale, 1.0)
         };
         let ui_scale = ui.clamp(UI_SCALE_MIN, UI_SCALE_MAX);
-        let corner_scale = clamp_or(
-            prefs.corner_scale,
-            1.0,
-            CORNER_SCALE_MIN,
-            CORNER_SCALE_MAX,
-        );
+        let corner_scale = clamp_or(prefs.corner_scale, 1.0, CORNER_SCALE_MIN, CORNER_SCALE_MAX);
         let bar_content_scale = {
             let value = if prefs.bar_content_scale == 0.0 {
                 1.0
@@ -1101,9 +1135,8 @@ impl LookConfig {
             };
             value.clamp(BAR_CONTENT_MIN, BAR_CONTENT_MAX)
         };
-        let blur_raw = finite_or(blur, 0.0);
-        let glass_alpha = (1.0 - blur_raw * 0.85).clamp(0.0, 1.0);
-        let blur = blur_raw.clamp(0.0, 1.0);
+        let blur = crate::prefs_schema::glass::snap_blur(finite_or(blur, 0.0));
+        let glass_alpha = glass_alpha_for_blur(blur);
         let font_scale = finite_or(prefs.font_scale, 1.0).max(0.0);
         let bar_style = match prefs.bar_style.as_str() {
             "island" | "notch" | "full" => prefs.bar_style.clone(),
@@ -1201,8 +1234,6 @@ impl LookConfig {
         Self {
             blur,
             glass_alpha,
-            files_glass_override: false,
-            files_glass_opacity: 1.,
             ui_scale,
             font_scale,
             type_scale: font_scale * TYPE_BASELINE * ui_scale,
@@ -1210,8 +1241,8 @@ impl LookConfig {
             bar_content_scale,
             motion_scale: finite_or(prefs.motion_scale, 1.0),
             bar_motion_scale: finite_or(prefs.bar_motion_scale, 1.35),
-            jelly_motion: prefs.jelly_motion,
-            jelly_amount: finite_or(prefs.jelly_amount, 1.0),
+            jelly_motion: false,
+            jelly_amount: 0.0,
             shell_gap: finite_or(prefs.shell_gap, 0.0),
             wallpaper_folder: prefs.wallpaper_folder.clone(),
             font_family: prefs.font_family.clone(),
@@ -1225,6 +1256,7 @@ impl LookConfig {
             } else {
                 "island".to_owned()
             },
+            power_show_percentage: prefs.power_show_percentage,
             week_start_monday: prefs.week_start_monday,
             clock_world_zones: prefs.clock_world_zones.clone(),
             system_header_buttons: prefs.system_header_buttons.clone(),
@@ -1232,6 +1264,7 @@ impl LookConfig {
             dock: DockLook::from_prefs(&prefs),
             launcher: LauncherLook::from_prefs(&prefs),
             bar,
+            context_menu: ContextMenuLook::from_prefs(&prefs),
         }
     }
 
@@ -1239,7 +1272,9 @@ impl LookConfig {
     /// (invalid inputs fall back to defaults just like [`LookConfig::load`]).
     pub fn from_json(prefs_bytes: &[u8], blur_bytes: Option<&[u8]>) -> Self {
         let prefs = parse_lucid_prefs(prefs_bytes).unwrap_or_default();
-        let blur = blur_bytes.and_then(|bytes| parse_blur(bytes).ok()).unwrap_or(0.0);
+        let blur = blur_bytes
+            .and_then(|bytes| parse_blur(bytes).ok())
+            .unwrap_or(0.0);
         Self::from_parts(prefs, blur)
     }
 
@@ -1256,10 +1291,11 @@ impl LookConfig {
         let Some(home) = env::var_os("HOME").filter(|value| !value.is_empty()) else {
             return Self::with_glass(
                 Self::from_parts(
-                parse_lucid_prefs(&merged_lucid_bytes(b"{}", extra))
-                    .unwrap_or_default(),
-                0.0,
-                ), extra);
+                    parse_lucid_prefs(&merged_lucid_bytes(b"{}", extra)).unwrap_or_default(),
+                    0.0,
+                ),
+                extra,
+            );
         };
         let home = PathBuf::from(home);
         if !home.is_absolute() {
@@ -1296,22 +1332,17 @@ impl LookConfig {
     }
 
     fn with_glass(mut look: Self, extra: &serde_json::Map<String, Value>) -> Self {
-        let read = |key: &str| extra.get(key).and_then(Value::as_f64).map(|v| v.clamp(0., 1.) as f32);
-        if let Some(blur) = read("glassAmount") {
-            look.blur = blur;
-            look.glass_alpha = glass_alpha_for_blur(blur);
+        if let Some(blur) = extra.get("glassAmount").and_then(Value::as_f64) {
+            look.blur = crate::prefs_schema::glass::snap_blur(blur as f32);
+            look.glass_alpha = glass_alpha_for_blur(look.blur);
         }
-        look.files_glass_override = extra.get("filesGlassOverride").and_then(Value::as_bool).unwrap_or(false);
-        look.files_glass_opacity = read("filesGlassOpacity").unwrap_or(1.);
         look
     }
 
+    /// Files is a shell surface for Glass purposes: it always follows the
+    /// shared shell level (legacy per-app override keys are ignored).
     pub fn files_background_alpha(&self) -> f32 {
-        if self.files_glass_override {
-            self.files_glass_opacity
-        } else {
-            self.glass_alpha
-        }
+        self.glass_alpha
     }
 
     /// Lucid `Theme.dp(px)` — rounds `px * uiScale`; fontScale is not part of
@@ -1380,9 +1411,7 @@ impl LookConfig {
 
     /// Lucid `Theme.barMs(d)` — bar motion scale on top of motionScale.
     pub fn bar_ms(&self, duration_ms: f32) -> f32 {
-        js_round(
-            duration_ms * self.motion_scale * MOTION_BASELINE * self.bar_motion_scale,
-        )
+        js_round(duration_ms * self.motion_scale * MOTION_BASELINE * self.bar_motion_scale)
     }
 
     /// Lucid `Prefs.barFull` (`barStyle === "full"`).
@@ -1428,6 +1457,26 @@ impl LookConfig {
             self.dp(self.bar.popup_gap)
         } else {
             0.0
+        }
+    }
+
+    /// Caps the corners at the bar seam while leaving the far edge rounded.
+    pub fn bar_panel_radii(
+        &self,
+        radius: f32,
+        panel: (f32, f32),
+        anchor: Option<(f32, f32)>,
+    ) -> [f32; 4] {
+        let Some((start, end)) = anchor.filter(|_| !self.bar.popup_mode || self.bar.popup_notched)
+        else {
+            return [radius; 4];
+        };
+        let left = (start - panel.0).clamp(0.0, radius);
+        let right = (panel.1 - end).clamp(0.0, radius);
+        if self.bar.position == "bottom" {
+            [radius, radius, right, left]
+        } else {
+            [left, right, radius, radius]
         }
     }
 
@@ -1503,11 +1552,7 @@ impl LookConfig {
 
     /// `DockItem.hoverLift`: `(active ? dp(9) : dp(6)) * dockHoverEffect`.
     pub fn dock_hover_lift(&self, active: bool) -> f32 {
-        (if active {
-            self.dp(9.0)
-        } else {
-            self.dp(6.0)
-        }) * self.dock.hover_effect
+        (if active { self.dp(9.0) } else { self.dp(6.0) }) * self.dock.hover_effect
     }
 
     /// `DockItem` press translation (`-Theme.dp(2)` in QML).
@@ -1526,17 +1571,28 @@ mod glass_tests {
     use super::*;
 
     #[test]
-    fn files_glass_follows_the_shared_level_until_overridden() {
+    fn files_glass_follows_the_shared_shell_level() {
         let mut extra = serde_json::Map::new();
+        // Legacy continuous values snap to the nearest locked level (0.8 -> Full).
         extra.insert("glassAmount".into(), serde_json::json!(0.8));
         let look = LookConfig::with_glass(LookConfig::default(), &extra);
-        assert!((look.files_background_alpha() - 0.32).abs() < 1e-6);
+        assert!((look.blur - 0.9).abs() < 1e-6);
+        assert!((look.glass_alpha - 0.235).abs() < 1e-6);
         assert_eq!(look.files_background_alpha(), look.glass_alpha);
+        // Legacy per-app override keys are ignored: Files has no separate level.
         extra.insert("filesGlassOverride".into(), serde_json::json!(true));
         extra.insert("filesGlassOpacity".into(), serde_json::json!(0.6));
         let look = LookConfig::with_glass(look, &extra);
-        assert_eq!(look.files_background_alpha(), 0.6);
-        assert!((look.glass_alpha - 0.32).abs() < 1e-6);
+        assert_eq!(look.files_background_alpha(), look.glass_alpha);
+        assert!((look.glass_alpha - 0.235).abs() < 1e-6);
+        assert!(look.blur < 0.95 && look.glass_alpha < 0.95);
+    }
+
+    #[test]
+    fn default_glass_is_the_low_locked_level() {
+        let look = LookConfig::default();
+        assert!((look.blur - 0.15).abs() < 1e-6);
+        assert!((look.glass_alpha - 0.8725).abs() < 1e-6);
     }
 }
 
@@ -1618,8 +1674,9 @@ mod tests {
         assert_eq!(prefs.corner_scale, 1.25);
         assert_eq!(prefs.font_scale, 1.05);
         let look = LookConfig::from_parts(prefs, parse_blur(LIVE_BLUR).unwrap());
-        assert!((look.blur - 0.8).abs() < 1e-6);
-        assert!((look.glass_alpha - 0.32).abs() < 1e-6);
+        // Legacy continuous blur 0.8 snaps to the nearest locked level (Full).
+        assert!((look.blur - 0.9).abs() < 1e-6);
+        assert!((look.glass_alpha - 0.235).abs() < 1e-6);
         assert_eq!(look.ui_scale, 0.85);
         assert_eq!(look.corner_scale, 1.25);
 
@@ -1693,7 +1750,7 @@ mod tests {
         )
         .unwrap();
         let look = LookConfig::from_parts(prefs, 0.8);
-        assert!(look.dock.visualiser.enabled, "default enabled");
+        assert!(!look.dock.visualiser.enabled, "default disabled");
         assert_eq!(look.dock.visualiser.height, 40.0, "height clamped to min");
         assert_eq!(look.dock.visualiser.density, "fine");
         assert_eq!(look.dock.visualiser.tint, "accent");
@@ -1722,12 +1779,15 @@ mod tests {
         assert_eq!(prefs.workspaces_shown, 6);
         assert_eq!(prefs.clock_style, "accent");
         assert_eq!(prefs.media_style, "disc");
-        assert_eq!(prefs.system_bar_items, "wifi,bluetooth,volume,level,mic,battery");
+        assert_eq!(
+            prefs.system_bar_items,
+            "wifi,bluetooth,volume,level,mic,battery"
+        );
         assert_eq!(prefs.units, "metric");
         assert_eq!(prefs.clock_show_weather, true);
 
         let look = LookConfig::default();
-        assert!((look.glass_alpha - 1.0).abs() < 1e-6);
+        assert!((look.glass_alpha - 0.8725).abs() < 1e-6);
         assert_eq!(look.dock_slot_size(), 41.0);
         assert_eq!(look.dock_spacing_px(), 12.0);
         assert_eq!(look.dock_pitch(), 53.0);
@@ -1793,7 +1853,7 @@ mod tests {
         let _ = std::fs::remove_file(&missing);
         let look = LookConfig::load_from(&missing, &missing);
         assert_eq!(look, LookConfig::default());
-        assert!((look.glass_alpha - 1.0).abs() < 1e-6);
+        assert!((look.glass_alpha - 0.8725).abs() < 1e-6);
     }
 
     #[test]
@@ -1830,8 +1890,9 @@ mod tests {
         assert_eq!(look.ui_scale, 1.3);
         assert_eq!(look.corner_scale, 1.5);
         assert_eq!(look.bar_content_scale, 0.8);
-        assert_eq!(look.blur, 1.0);
-        assert_eq!(look.glass_alpha, 0.0);
+        // Out-of-range blur snaps to Full, still below the 0.95 cutoff.
+        assert!((look.blur - 0.9).abs() < 1e-6);
+        assert!((look.glass_alpha - 0.235).abs() < 1e-6);
         assert_eq!(look.dock.magnify_scale, 4.0);
         assert_eq!(look.dock.magnify_width, 0.25);
         assert_eq!(look.bar.style, "full");
@@ -1992,7 +2053,7 @@ mod tests {
         assert_eq!(look.bar_fs(12.0), 9.0);
         assert_eq!(look.bar_ms(500.0), 759.0);
         assert_eq!(look.bar_ms(300.0), 456.0);
-        assert!((look.glass_alpha - 0.32).abs() < 1e-6);
+        assert!((look.glass_alpha - 0.235).abs() < 1e-6);
         assert_eq!(
             look.bar.visible_keys("left"),
             vec!["start", "window", "workspaces", "media", "tray"]
@@ -2013,7 +2074,7 @@ mod tests {
         std::fs::write(&blur_path, LIVE_BLUR).unwrap();
         let look = LookConfig::load_from(&prefs_path, &blur_path);
         assert_eq!(look.dock_slot_size(), 42.0);
-        assert!((look.glass_alpha - 0.32).abs() < 1e-6);
+        assert!((look.glass_alpha - 0.235).abs() < 1e-6);
         let _ = std::fs::remove_file(&prefs_path);
         let _ = std::fs::remove_file(&blur_path);
         let _ = std::fs::remove_dir(&dir);

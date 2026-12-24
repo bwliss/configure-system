@@ -42,14 +42,16 @@ fn parse_value(raw: &str) -> Value {
 }
 
 fn cmd_show(slug: &str) -> Result<(), String> {
-    let page = configure_system::page_by_slug(slug).ok_or_else(|| format!("unknown page `{slug}`"))?;
-    let prefs = configure_system::Preferences::load().map_err(|err| err.to_string())?;
+    let page =
+        configure_system::page_by_slug(slug).ok_or_else(|| format!("unknown page `{slug}`"))?;
+    let prefs = configure_system::load_preferences_with_live_defaults()?;
     let look = configure_system::LookConfig::load_with_extra(&prefs.extra);
     println!("{} — {}", page.title, page.blurb);
     for section in page.sections {
         println!("\n[{}]", section.title);
         for row in section.rows {
-            let enabled = configure_system::prefs_schema::gate_open_with(&look, &prefs.extra, row.gate);
+            let enabled =
+                configure_system::prefs_schema::gate_open_with(&look, &prefs.extra, row.gate);
             let value = row.control.current_with(&look, &prefs.extra);
             let shown = match value {
                 configure_system::prefs_schema::CurrentValue::Bool(v) => v.to_string(),
@@ -79,7 +81,7 @@ struct PreviewRow {
 }
 
 fn collect_rows(page: &configure_system::prefs_schema::PrefPage) -> Vec<PreviewRow> {
-    let prefs = match configure_system::Preferences::load() {
+    let prefs = match configure_system::load_preferences_with_live_defaults() {
         Ok(prefs) => prefs,
         Err(_) => configure_system::Preferences::default(),
     };
@@ -87,7 +89,8 @@ fn collect_rows(page: &configure_system::prefs_schema::PrefPage) -> Vec<PreviewR
     let mut rows = Vec::new();
     for section in page.sections {
         for row in section.rows {
-            let enabled = configure_system::prefs_schema::gate_open_with(&look, &prefs.extra, row.gate);
+            let enabled =
+                configure_system::prefs_schema::gate_open_with(&look, &prefs.extra, row.gate);
             let value = match row.control.current_with(&look, &prefs.extra) {
                 configure_system::prefs_schema::CurrentValue::Bool(v) => {
                     if v { "On" } else { "Off" }.to_owned()
@@ -107,7 +110,8 @@ fn collect_rows(page: &configure_system::prefs_schema::PrefPage) -> Vec<PreviewR
 }
 
 fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
-    let page = configure_system::page_by_slug(slug).ok_or_else(|| format!("unknown page `{slug}`"))?;
+    let page =
+        configure_system::page_by_slug(slug).ok_or_else(|| format!("unknown page `{slug}`"))?;
     let rows = collect_rows(page);
     let width = 780u32;
     let row_h = 60.0_f32;
@@ -116,8 +120,24 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
     let mut scene = Scene::new(widgets::rgba(theme.surface_dim, 1.0));
     let margin = 32.0;
     let content_w = width as f32 - margin * 2.0;
-    scene.text(margin, 24.0, format!("Configure System · {}", page.title), 26.0, 600, widgets::rgba(theme.on_surface, 1.0), FontFamily::Display);
-    scene.text(margin, 62.0, page.blurb, 13.0, 420, widgets::rgba(theme.on_surface_variant, 1.0), FontFamily::Sans);
+    scene.text(
+        margin,
+        24.0,
+        format!("Configure System · {}", page.title),
+        26.0,
+        600,
+        widgets::rgba(theme.on_surface, 1.0),
+        FontFamily::Display,
+    );
+    scene.text(
+        margin,
+        62.0,
+        page.blurb,
+        13.0,
+        420,
+        widgets::rgba(theme.on_surface_variant, 1.0),
+        FontFamily::Sans,
+    );
     let badge_w = 130.0;
     widgets::chip(
         &mut scene,
@@ -140,7 +160,13 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
     };
     for (index, (row, rect)) in rows.iter().zip(rects.iter()).enumerate() {
         if index > 0 {
-            scene.rect(rect.x, rect.y - 3.0, rect.w, 1.0, widgets::rgba(theme.outline_variant, 0.35));
+            scene.rect(
+                rect.x,
+                rect.y - 3.0,
+                rect.w,
+                1.0,
+                widgets::rgba(theme.outline_variant, 0.35),
+            );
         }
         let active = row.enabled;
         let text_alpha = if active { 1.0 } else { 0.45 };
@@ -154,7 +180,11 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
             widgets::rgba(theme.on_surface, text_alpha),
             FontFamily::Sans,
         );
-        let description = if row.description.is_empty() { "No description".to_owned() } else { row.description.clone() };
+        let description = if row.description.is_empty() {
+            "No description".to_owned()
+        } else {
+            row.description.clone()
+        };
         scene.text(
             rect.x + 8.0,
             rect.y + 28.0,
@@ -165,7 +195,12 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
             FontFamily::Sans,
         );
         let control_w = 108.0;
-        let control = Rect::new(rect.right() - control_w - 6.0, rect.y + 8.0, control_w, 30.0);
+        let control = Rect::new(
+            rect.right() - control_w - 6.0,
+            rect.y + 8.0,
+            control_w,
+            30.0,
+        );
         if row.value == "On" || row.value == "Off" {
             widgets::switch(
                 &mut scene,
@@ -173,7 +208,10 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
                 row.value == "On",
                 if row.value == "On" { 1.0 } else { 0.0 },
                 &theme,
-                ControlState { disabled: !active, ..Default::default() },
+                ControlState {
+                    disabled: !active,
+                    ..Default::default()
+                },
             );
         } else {
             let label = truncate_to_width(&row.value, 12.0, control_w - 22.0);
@@ -183,15 +221,25 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
                 &label,
                 &theme,
                 ButtonVariant::Tonal,
-                ControlState { disabled: !active, ..Default::default() },
+                ControlState {
+                    disabled: !active,
+                    ..Default::default()
+                },
                 0.95,
             );
         }
     }
     let mut renderer = glint::render::Renderer::new_embedded().map_err(|err| err.to_string())?;
-    let image = renderer.render_to_image(&scene, width, height).map_err(|err| err.to_string())?;
+    let image = renderer
+        .render_to_image(&scene, width, height)
+        .map_err(|err| err.to_string())?;
     image.save_png(out).map_err(|err| err.to_string())?;
-    println!("rendered page `{}` ({} rows) to {}", page.slug, rows.len(), out.display());
+    println!(
+        "rendered page `{}` ({} rows) to {}",
+        page.slug,
+        rows.len(),
+        out.display()
+    );
     Ok(())
 }
 
@@ -219,7 +267,10 @@ fn run() -> Result<(), String> {
         Some("--get") => {
             let key = args.get(1).ok_or("--get needs a key")?;
             let value = configure_system::get_value(key)?;
-            println!("{}", serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string()));
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string())
+            );
             Ok(())
         }
         Some("--set") => {
@@ -232,7 +283,14 @@ fn run() -> Result<(), String> {
         Some("--reset") => {
             let key = args.get(1).ok_or("--reset needs a key")?;
             let changed = configure_system::reset_value(key)?;
-            println!("{}", if changed { format!("reset {key}") } else { format!("{key} already default") });
+            println!(
+                "{}",
+                if changed {
+                    format!("reset {key}")
+                } else {
+                    format!("{key} already default")
+                }
+            );
             Ok(())
         }
         Some("--render") => {

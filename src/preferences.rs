@@ -1159,8 +1159,12 @@ mod tests {
     #[test]
     fn clear_extra_keys_and_reset_known_defaults_update_state() {
         let mut prefs = Preferences::default();
-        prefs.extra.insert("themeId".to_owned(), Value::String("nord".to_owned()));
-        prefs.extra.insert("glassAmount".to_owned(), Value::from(0.5));
+        prefs
+            .extra
+            .insert("themeId".to_owned(), Value::String("nord".to_owned()));
+        prefs
+            .extra
+            .insert("glassAmount".to_owned(), Value::from(0.5));
         prefs.compact_bar = true;
         prefs.logo_color = LogoColor::Original;
         assert!(prefs.clear_extra_keys(&["themeId", "missing"]));
