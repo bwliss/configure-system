@@ -20,10 +20,58 @@ fn controls_round_trip_current_look_values() {
                     PrefControl::Action { .. } => {
                         // Momentary: no persisted current value to round-trip.
                     }
+                    PrefControl::Easing {
+                        key,
+                        default_curve,
+                        ..
+                    } => {
+                        // The editor's seeded default must encode and
+                        // parse back to the same value.
+                        let seeded = EasingValue::Curve(default_curve).encode();
+                        assert_eq!(
+                            EasingValue::parse(&seeded),
+                            Some(EasingValue::Curve(default_curve)),
+                            "{key} default {seeded}"
+                        );
+                    }
                 }
             }
         }
     }
+}
+
+#[test]
+fn easing_value_encode_parse_round_trip() {
+    let curve = EasingValue::Curve([0.05, 0.9, 0.1, 1.12]);
+    assert_eq!(curve.encode(), "curve:0.05,0.9,0.1,1.12");
+    assert_eq!(EasingValue::parse("curve:0.05,0.9,0.1,1.12"), Some(curve));
+    assert_eq!(EasingValue::parse(" curve: 0 , 0 , 1 , 1 "), Some(EasingValue::Curve([0.0, 0.0, 1.0, 1.0])));
+    let spring = EasingValue::Spring {
+        stiffness: 190.0,
+        damping: 21.0,
+        mass: 1.0,
+    };
+    assert_eq!(spring.encode(), "spring:190,21,1");
+    assert_eq!(EasingValue::parse("spring:190,21,1"), Some(spring));
+    assert_eq!(EasingValue::parse("spring:190,21"), None);
+    assert_eq!(EasingValue::parse("curve:1,2,3"), None);
+    assert_eq!(EasingValue::parse("bogus:1,2,3,4"), None);
+    assert_eq!(EasingValue::parse("curve:a,b,c,d"), None);
+    // Kit JSON forms.
+    assert_eq!(
+        EasingValue::from_kit_value(&serde_json::json!([0.05, 0.9, 0.1, 1.12])),
+        Some(curve)
+    );
+    assert_eq!(
+        EasingValue::from_kit_value(&serde_json::json!({"stiffness": 190.0, "mass": 2.0})),
+        Some(EasingValue::Spring {
+            stiffness: 190.0,
+            damping: 21.0,
+            mass: 2.0,
+        })
+    );
+    assert_eq!(spring.to_kit_value()["stiffness"], serde_json::json!(190.0));
+    assert!(curve.to_kit_value().is_array());
 }
 
 #[test]

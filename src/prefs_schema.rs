@@ -74,6 +74,150 @@ pub enum PrefControl {
         key: &'static str,
         label: &'static str,
     },
+    /// Animation easing editor (cubic-bezier curve or physical
+    /// spring). The persisted value is the encoded string produced
+    /// by [`EasingValue::encode`]; `default_curve`/`default_spring`
+    /// seed the editor before anything is saved.
+    Easing {
+        key: &'static str,
+        default_curve: [f32; 4],
+        default_spring: [f32; 3],
+    },
+}
+
+/// Animation easing value: a cubic-bezier curve or a physical spring
+/// (`stiffness`, `damping`, `mass` — Hyprland `spring:` semantics).
+/// Encodes as `curve:x1,y1,x2,y2` or `spring:k,c,m` so it can ride
+/// the plain string preference channel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum EasingValue {
+    /// Cubic-bezier control points `(x1, y1, x2, y2)`.
+    Curve([f32; 4]),
+    /// Physical spring parameters.
+    Spring {
+        /// Spring constant `k`.
+        stiffness: f32,
+        /// Damping coefficient `c`.
+        damping: f32,
+        /// Mass `m`.
+        mass: f32,
+    },
+}
+
+fn easing_num(value: f32) -> String {
+    let rounded = (value * 100.0).round() / 100.0;
+    let mut text = format!("{rounded:.2}");
+    if text.contains('.') {
+        while text.ends_with('0') {
+            text.pop();
+        }
+        if text.ends_with('.') {
+            text.pop();
+        }
+    }
+    if text == "-0" {
+        text = "0".to_owned();
+    }
+    text
+}
+
+impl EasingValue {
+    /// Parses `curve:x1,y1,x2,y2` / `spring:k,c,m` (whitespace
+    /// tolerated). Returns `None` on any malformed input.
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        let (kind, rest) = raw.trim().split_once(':')?;
+        let nums: Option<Vec<f32>> = rest
+            .split(',')
+            .map(|part| part.trim().parse::<f32>().ok())
+            .collect();
+        let nums = nums?;
+        match (kind.trim(), nums.as_slice()) {
+            ("curve", [a, b, c, d]) => Some(Self::Curve([*a, *b, *c, *d])),
+            ("spring", [k, c, m]) => Some(Self::Spring {
+                stiffness: *k,
+                damping: *c,
+                mass: *m,
+            }),
+            _ => None,
+        }
+    }
+
+    /// Encodes to the persisted string form.
+    #[must_use]
+    pub fn encode(self) -> String {
+        match self {
+            Self::Curve([a, b, c, d]) => {
+                format!("curve:{},{},{},{}", easing_num(a), easing_num(b), easing_num(c), easing_num(d))
+            }
+            Self::Spring {
+                stiffness,
+                damping,
+                mass,
+            } => format!(
+                "spring:{},{},{}",
+                easing_num(stiffness),
+                easing_num(damping),
+                easing_num(mass)
+            ),
+        }
+    }
+
+    /// Whether this is the spring form.
+    #[must_use]
+    pub const fn is_spring(self) -> bool {
+        matches!(self, Self::Spring { .. })
+    }
+
+    /// Builds from a Kit options JSON value (array = curve, object
+    /// with `stiffness`/`damping`/`mass` = spring).
+    #[must_use]
+    pub fn from_kit_value(value: &Value) -> Option<Self> {
+        if let Some(items) = value.as_array() {
+            let mut curve = [0.0f32; 4];
+            if items.len() != 4 {
+                return None;
+            }
+            for (slot, item) in curve.iter_mut().zip(items) {
+                *slot = item.as_f64()? as f32;
+            }
+            return Some(Self::Curve(curve));
+        }
+        let stiffness = value.get("stiffness")?.as_f64()? as f32;
+        let damping = value
+            .get("damping")
+            .and_then(Value::as_f64)
+            .unwrap_or(21.0) as f32;
+        let mass = value.get("mass").and_then(Value::as_f64).unwrap_or(1.0) as f32;
+        Some(Self::Spring {
+            stiffness,
+            damping,
+            mass,
+        })
+    }
+
+    /// The Kit JSON value for this easing (array for curves, object
+    /// for springs) — what `kit.effects(open_curve=…)` receives.
+    #[must_use]
+    pub fn to_kit_value(self) -> Value {
+        // Round-trip through the 2-decimal text snap so emitted
+        // Python shows `0.05` rather than the f32 expansion.
+        let round2 = |v: f32| (f64::from(v) * 100.0).round() / 100.0;
+        match self {
+            Self::Curve([a, b, c, d]) => {
+                serde_json::json!([round2(a), round2(b), round2(c), round2(d)])
+            }
+            Self::Spring {
+                stiffness,
+                damping,
+                mass,
+            } => serde_json::json!({
+                "stiffness": round2(stiffness),
+                "damping": round2(damping),
+                "mass": round2(mass),
+            }),
+        }
+    }
 }
 
 impl PrefControl {
@@ -83,7 +227,8 @@ impl PrefControl {
             | Self::Choice { key, .. }
             | Self::FontChoice { key }
             | Self::Number { key, .. }
-            | Self::Action { key, .. } => key,
+            | Self::Action { key, .. }
+            | Self::Easing { key, .. } => key,
         }
     }
 
@@ -106,6 +251,14 @@ impl PrefControl {
                 CurrentValue::Number(current_number_with(look, extra, key).unwrap_or(0.0))
             }
             Self::Action { .. } => CurrentValue::Choice(String::new()),
+            Self::Easing { key, default_curve, .. } => CurrentValue::Choice(
+                extra
+                    .get(key)
+                    .and_then(Value::as_str)
+                    .and_then(EasingValue::parse)
+                    .map(|value| value.encode())
+                    .unwrap_or_else(|| EasingValue::Curve(default_curve).encode()),
+            ),
         }
     }
 

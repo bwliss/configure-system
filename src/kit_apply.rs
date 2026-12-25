@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::look::LookConfig;
+use crate::prefs_schema::EasingValue;
 
 pub const OVERRIDES_FILE: &str = "bwliss_overrides.py";
 const CONFIG_BLOCK_START: &str = "# >>> Bwliss Settings >>>";
@@ -125,6 +126,10 @@ fn extra_number(extra: &Map<String, Value>, key: &str) -> Option<f64> {
 
 fn extra_string<'a>(extra: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
     extra.get(key).and_then(Value::as_str)
+}
+
+fn extra_easing(extra: &Map<String, Value>, key: &str) -> Option<EasingValue> {
+    extra_string(extra, key).and_then(EasingValue::parse)
 }
 
 /// Lucid `TitlebarConfig` state (`~/.config/quickshell/lucidprefs/titlebar.json`).
@@ -814,8 +819,37 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
     insert_opt_bool(
         extra,
         "windowDimInactive",
-        hypr_bool("decoration.dim_inactive"),
+        kit_num("effects.dim_amount")
+            .map(|amount| amount > 0.0)
+            .or_else(|| {
+                kit_num("appearance.inactive_opacity").map(|opacity| opacity < 0.999)
+            })
+            .or_else(|| hypr_bool("decoration.dim_inactive")),
     );
+    insert_opt_num(extra, "windowDimAmount", kit_num("effects.dim_amount"));
+    insert_opt_num(extra, "windowDimInMs", kit_num("effects.dim_in_ms"));
+    insert_opt_num(extra, "windowDimOutMs", kit_num("effects.dim_out_ms"));
+    // Easing editors seed from the live Kit curves/springs so the
+    // plots show what the compositor is actually running.
+    for (key, kit_key) in [
+        ("windowDimInEasing", "effects.dim_in_curve"),
+        ("windowDimOutEasing", "effects.dim_out_curve"),
+        ("animOpenEasing", "effects.open_curve"),
+        ("animCloseEasing", "effects.close_curve"),
+        ("animMaximizeEasing", "effects.maximize_curve"),
+        ("animMoveEasing", "effects.move_curve"),
+        ("animFadeInEasing", "effects.fade_in_curve"),
+        ("animFadeOutEasing", "effects.fade_out_curve"),
+        ("workspaceEasing", "workspaces.curve"),
+    ] {
+        if let Some(value) = kit
+            .get(kit_key)
+            .and_then(EasingValue::from_kit_value)
+            .map(|value| value.encode())
+        {
+            extra.insert(key.to_owned(), Value::String(value));
+        }
+    }
     insert_opt_bool(
         extra,
         "windowAnimations",
@@ -985,6 +1019,18 @@ fn is_kit_managed_key(key: &str) -> bool {
                 | "windowAnimations"
                 | "windowShadow"
                 | "windowDimInactive"
+                | "windowDimAmount"
+                | "windowDimInMs"
+                | "windowDimOutMs"
+                | "windowDimInEasing"
+                | "windowDimOutEasing"
+                | "animOpenEasing"
+                | "animCloseEasing"
+                | "animMaximizeEasing"
+                | "animMoveEasing"
+                | "animFadeInEasing"
+                | "animFadeOutEasing"
+                | "workspaceEasing"
                 | "windowResizeOnBorder"
                 | "windowLayout"
                 | "windowFollowMouse"
@@ -1097,12 +1143,9 @@ pub fn render_overrides(
         let radius = value.round().clamp(0.0, 128.0) as i64;
         appearance.push(("border_radius".into(), Value::from(radius)));
     }
-    if let Some(value) = extra_bool(extra, "windowDimInactive") {
-        appearance.push((
-            "inactive_opacity".into(),
-            Value::from(if value { 0.85 } else { 1.0 }),
-        ));
-    }
+    // Dimming is a black overlay (`effects.dim_amount`), emitted in
+    // the effects block below — never `inactive_opacity`, which made
+    // unfocused windows transparent instead of dimmed.
     if let Some(value) = extra_string(extra, "windowLayout").and_then(layout_to_kit) {
         appearance.push(("layout".into(), Value::String(value.to_owned())));
     }
@@ -1157,6 +1200,52 @@ pub fn render_overrides(
             effects.push((key.into(), Value::from(0)));
         }
     }
+    // Dimming: black overlay amount + in/out timing and easings.
+    match extra_bool(extra, "windowDimInactive") {
+        Some(true) => {
+            let amount = extra_number(extra, "windowDimAmount")
+                .filter(|value| value.is_finite())
+                .map(|value| value.clamp(0.0, 1.0))
+                .unwrap_or(0.4);
+            effects.push(("dim_amount".into(), Value::from(amount)));
+            if let Some(ms) = extra_number(extra, "windowDimInMs") {
+                effects.push((
+                    "dim_in_ms".into(),
+                    Value::from(ms.round().clamp(0.0, 60_000.0) as i64),
+                ));
+            }
+            if let Some(ms) = extra_number(extra, "windowDimOutMs") {
+                effects.push((
+                    "dim_out_ms".into(),
+                    Value::from(ms.round().clamp(0.0, 60_000.0) as i64),
+                ));
+            }
+            if let Some(value) = extra_easing(extra, "windowDimInEasing") {
+                effects.push(("dim_in_curve".into(), value.to_kit_value()));
+            }
+            if let Some(value) = extra_easing(extra, "windowDimOutEasing") {
+                effects.push(("dim_out_curve".into(), value.to_kit_value()));
+            }
+        }
+        Some(false) => effects.push(("dim_amount".into(), Value::from(0.0))),
+        None => {}
+    }
+    // Animation easings (curve arrays or spring objects). Springs
+    // ignore the millisecond durations above; the physics settles.
+    if extra_bool(extra, "windowAnimations") != Some(false) {
+        for (key, kit_key) in [
+            ("animOpenEasing", "open_curve"),
+            ("animCloseEasing", "close_curve"),
+            ("animMaximizeEasing", "maximize_curve"),
+            ("animMoveEasing", "move_curve"),
+            ("animFadeInEasing", "fade_in_curve"),
+            ("animFadeOutEasing", "fade_out_curve"),
+        ] {
+            if let Some(value) = extra_easing(extra, key) {
+                effects.push((kit_key.into(), value.to_kit_value()));
+            }
+        }
+    }
     if !effects.is_empty() {
         body.push(format!("    kit.effects({})", py_kwargs(&effects)));
     }
@@ -1208,6 +1297,11 @@ pub fn render_overrides(
             "duration".into(),
             Value::from(value.round().clamp(0.0, 60_000.0) as i64),
         ));
+    }
+    if extra_bool(extra, "windowAnimations") != Some(false) {
+        if let Some(value) = extra_easing(extra, "workspaceEasing") {
+            workspaces.push(("curve".into(), value.to_kit_value()));
+        }
     }
     if !workspaces.is_empty() {
         body.push(format!("    kit.workspaces({})", py_kwargs(&workspaces)));
@@ -1857,6 +1951,12 @@ mod tests {
             "windowRounding": 14.0,
             "windowShadow": false,
             "windowDimInactive": true,
+            "windowDimAmount": 0.55,
+            "windowDimInMs": 180.0,
+            "windowDimOutMs": 320.0,
+            "windowDimInEasing": "spring:190,21,1",
+            "animOpenEasing": "curve:0.05,0.9,0.1,1.12",
+            "workspaceEasing": "spring:120,7.7,1",
             "windowAnimations": false,
             "windowLayout": "dwindle",
             "windowResizeOnBorder": false,
@@ -1895,7 +1995,19 @@ mod tests {
         assert!(rendered.contains("gap_outer_vertical=18"));
         assert!(rendered.contains("border_width=2"));
         assert!(rendered.contains("border_radius=14"));
-        assert!(rendered.contains("inactive_opacity=0.85"));
+        // Dimming is a black overlay now, never window transparency.
+        assert!(!rendered.contains("inactive_opacity"));
+        assert!(rendered.contains("dim_amount=0.55"), "{rendered}");
+        assert!(rendered.contains("dim_in_ms=180"), "{rendered}");
+        assert!(rendered.contains("dim_out_ms=320"), "{rendered}");
+        assert!(
+            rendered.contains("\"stiffness\": 190.0"),
+            "dim-in spring must reach kit.effects: {rendered}"
+        );
+        // windowAnimations=false withholds the animation easings
+        // (and the workspace curve) along with the durations.
+        assert!(!rendered.contains("open_curve"), "{rendered}");
+        assert!(!rendered.contains("1.12"), "{rendered}");
         assert!(rendered.contains("layout=\"dwindle\""));
         assert!(rendered.contains("_shadow[\"enabled\"] = False"));
         assert!(rendered.contains("kit.shadow(**_shadow)"));
@@ -1936,6 +2048,37 @@ mod tests {
         let scoped_rendered = render_overrides(&scoped, &look, &state, &sample_palette(), false);
         assert!(!scoped_rendered.contains("Bibata-Modern"));
         assert!(scoped_rendered.contains("_cursor[\"size\"] = 32"));
+    }
+
+    #[test]
+    fn renders_easings_and_dim_when_animations_on() {
+        let extra: Map<String, Value> = serde_json::from_value(json!({
+            "windowAnimations": true,
+            "windowDimInactive": true,
+            "animOpenEasing": "curve:0.05,0.9,0.1,1.12",
+            "animCloseEasing": "spring:190,21,1",
+            "workspaceEasing": "spring:120,7.7,1"
+        }))
+        .unwrap();
+        let rendered = render_overrides(
+            &extra,
+            &LookConfig::default(),
+            &TitlebarState::default(),
+            &sample_palette(),
+            false,
+        );
+        assert!(rendered.contains("open_curve=[0.05, 0.9, 0.1, 1.12]"), "{rendered}");
+        assert!(rendered.contains("close_curve={"), "{rendered}");
+        assert!(rendered.contains("\"stiffness\": 190.0"), "{rendered}");
+        assert!(rendered.contains("\"damping\": 21.0"), "{rendered}");
+        assert!(rendered.contains("\"mass\": 1.0"), "{rendered}");
+        assert!(
+            rendered.contains("\"stiffness\": 120.0"),
+            "workspace spring must reach kit.workspaces: {rendered}"
+        );
+        // No stored amount: the toggle falls back to a 0.4 veil.
+        assert!(rendered.contains("dim_amount=0.4"), "{rendered}");
+        assert!(!rendered.contains("inactive_opacity"), "{rendered}");
     }
 
     #[test]

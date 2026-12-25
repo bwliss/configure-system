@@ -80,6 +80,33 @@ macro_rules! choice_row {
     };
 }
 
+macro_rules! easing_row {
+    ($title:expr, $key:expr, $curve:expr, $spring:expr) => {
+        PrefRow {
+            title: $title,
+            description: "",
+            control: PrefControl::Easing {
+                key: $key,
+                default_curve: $curve,
+                default_spring: $spring,
+            },
+            gate: None,
+        }
+    };
+    ($title:expr, $key:expr, $curve:expr, $spring:expr, $gate:expr) => {
+        PrefRow {
+            title: $title,
+            description: "",
+            control: PrefControl::Easing {
+                key: $key,
+                default_curve: $curve,
+                default_spring: $spring,
+            },
+            gate: Some($gate),
+        }
+    };
+}
+
 /// Default boolean for keys stored only in `Preferences.extra`.
 pub fn default_bool(key: &str) -> Option<bool> {
     Some(match key {
@@ -205,6 +232,9 @@ pub fn default_number(key: &str) -> Option<f32> {
         "envDocumentFontSize" => 11.0,
         "envMonoFontSize" => 10.0,
         "displayScale" => 1.0,
+        "windowDimAmount" => 0.4,
+        "windowDimInMs" => 200.0,
+        "windowDimOutMs" => 200.0,
         "audioVolume" => 60.0,
         "audioBalance" => 0.0,
         "powerAutoSuspendMin" => 30.0,
@@ -969,7 +999,130 @@ const WINDOW_LOOK_ROWS: &[PrefRow] = &[
     toggle_row!("Animations", "windowAnimations"),
     toggle_row!("Shadow", "windowShadow"),
     toggle_row!("Dim unfocused windows", "windowDimInactive"),
+    number_row!(
+        "Dim amount",
+        "windowDimAmount",
+        0.0,
+        1.0,
+        0.01,
+        "",
+        2,
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
+    number_row!(
+        "Dim-in time",
+        "windowDimInMs",
+        0.0,
+        1000.0,
+        10.0,
+        " ms",
+        0,
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
+    number_row!(
+        "Dim-out time",
+        "windowDimOutMs",
+        0.0,
+        1000.0,
+        10.0,
+        " ms",
+        0,
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
     toggle_row!("Resize on border", "windowResizeOnBorder"),
+];
+
+const WINDOW_DIM_EASING_ROWS: &[PrefRow] = &[
+    easing_row!(
+        "Dim-in easing",
+        "windowDimInEasing",
+        [0.05, 0.7, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
+    easing_row!(
+        "Dim-out easing",
+        "windowDimOutEasing",
+        [0.05, 0.7, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
+];
+
+const WINDOW_EASING_ROWS: &[PrefRow] = &[
+    easing_row!(
+        "Open animation",
+        "animOpenEasing",
+        [0.05, 0.9, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowAnimations"
+        }
+    ),
+    easing_row!(
+        "Close animation",
+        "animCloseEasing",
+        [0.05, 0.9, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowAnimations"
+        }
+    ),
+    easing_row!(
+        "Maximize animation",
+        "animMaximizeEasing",
+        [0.25, 0.46, 0.45, 0.94],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowAnimations"
+        }
+    ),
+    easing_row!(
+        "Move / resize animation",
+        "animMoveEasing",
+        [0.05, 0.7, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowAnimations"
+        }
+    ),
+    easing_row!(
+        "Fade in",
+        "animFadeInEasing",
+        [0.05, 0.7, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowAnimations"
+        }
+    ),
+    easing_row!(
+        "Fade out",
+        "animFadeOutEasing",
+        [0.3, 0.0, 0.8, 0.15],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowAnimations"
+        }
+    ),
+    easing_row!(
+        "Workspace switch",
+        "workspaceEasing",
+        [0.05, 0.9, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowAnimations"
+        }
+    ),
 ];
 
 const WINDOW_BEHAVIOUR_ROWS: &[PrefRow] = &[
@@ -1020,6 +1173,14 @@ pub static WINDOWS_PAGE: PrefPage = PrefPage {
         PrefSection {
             title: "DECORATION",
             rows: WINDOW_LOOK_ROWS,
+        },
+        PrefSection {
+            title: "DIM EASING",
+            rows: WINDOW_DIM_EASING_ROWS,
+        },
+        PrefSection {
+            title: "ANIMATION EASING",
+            rows: WINDOW_EASING_ROWS,
         },
         PrefSection {
             title: "BEHAVIOUR",

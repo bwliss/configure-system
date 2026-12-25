@@ -99,7 +99,11 @@ pub fn set_value(key: &str, value: Value) -> Result<(), String> {
                 .map(Value::Number)
                 .ok_or_else(|| format!("invalid number for {key}"))?
         }
-        Some(PrefControl::Choice { .. } | PrefControl::FontChoice { .. }) => Value::String(
+        Some(
+            PrefControl::Choice { .. }
+            | PrefControl::FontChoice { .. }
+            | PrefControl::Easing { .. },
+        ) => Value::String(
             value
                 .as_str()
                 .map(str::to_owned)
