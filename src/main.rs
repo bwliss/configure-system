@@ -80,20 +80,58 @@ struct PreviewRow {
     enabled: bool,
 }
 
-fn collect_rows(page: &configure_system::prefs_schema::PrefPage) -> Vec<PreviewRow> {
+struct PreviewSection {
+    title: String,
+    rows: Vec<PreviewRow>,
+}
+
+fn collect_sections(page: &configure_system::prefs_schema::PrefPage) -> Vec<PreviewSection> {
     let prefs = match configure_system::load_preferences_with_live_defaults() {
         Ok(prefs) => prefs,
         Err(_) => configure_system::Preferences::default(),
     };
     let look = configure_system::LookConfig::load_with_extra(&prefs.extra);
-    let mut rows = Vec::new();
+    let mut sections = Vec::new();
     for section in page.sections {
+        let mut rows = Vec::new();
         for row in section.rows {
             let enabled =
                 configure_system::prefs_schema::gate_open_with(&look, &prefs.extra, row.gate);
             let value = match row.control {
                 configure_system::prefs_schema::PrefControl::Action { label, .. } => {
                     label.to_owned()
+                }
+                configure_system::prefs_schema::PrefControl::Choice { options, .. } => {
+                    let current = row.control.current_with(&look, &prefs.extra).as_choice();
+                    options
+                        .iter()
+                        .find(|c| c.value == current)
+                        .map(|c| c.label.to_owned())
+                        .unwrap_or(current)
+                }
+                configure_system::prefs_schema::PrefControl::Number {
+                    key: "glassAmount", ..
+                } => {
+                    let v = row
+                        .control
+                        .current_with(&look, &prefs.extra)
+                        .as_number()
+                        .unwrap_or(0.15);
+                    configure_system::prefs_schema::glass::level_label(v).to_owned()
+                }
+                configure_system::prefs_schema::PrefControl::Number {
+                    suffix, decimals, ..
+                } => {
+                    let v = row
+                        .control
+                        .current_with(&look, &prefs.extra)
+                        .as_number()
+                        .unwrap_or(0.0);
+                    if decimals == 0 {
+                        format!("{}{}", v.round() as i32, suffix)
+                    } else {
+                        format!("{:.*}{}", decimals as usize, v, suffix)
+                    }
                 }
                 control => match control.current_with(&look, &prefs.extra) {
                     configure_system::prefs_schema::CurrentValue::Bool(v) => {
@@ -110,32 +148,48 @@ fn collect_rows(page: &configure_system::prefs_schema::PrefPage) -> Vec<PreviewR
                 enabled,
             });
         }
+        sections.push(PreviewSection {
+            title: section.title.to_owned(),
+            rows,
+        });
     }
-    rows
+    sections
 }
 
 fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
     let page =
         configure_system::page_by_slug(slug).ok_or_else(|| format!("unknown page `{slug}`"))?;
-    let rows = collect_rows(page);
+    let sections = collect_sections(page);
     let width = 780u32;
-    let row_gap = 6.0_f32;
-    let row_heights: Vec<f32> = rows
-        .iter()
-        .map(|row| {
-            if row.description.is_empty() {
-                46.0
-            } else {
-                54.0
-            }
-        })
-        .collect();
-    let rows_h: f32 = row_heights.iter().map(|h| h + row_gap).sum::<f32>() - row_gap;
-    let height = (176.0 + rows_h.max(0.0) + 48.0).max(420.0) as u32;
-    let theme = ThemePalette::default();
-    let mut scene = Scene::new(widgets::rgba(theme.surface_dim, 1.0));
     let margin = 32.0;
     let content_w = width as f32 - margin * 2.0;
+    let row_gap = 6.0_f32;
+    let section_gap = 20.0_f32;
+    let mut total_rows = 0usize;
+    let mut y = 104.0_f32;
+    let mut section_cards = Vec::with_capacity(sections.len());
+    for section in &sections {
+        total_rows += section.rows.len();
+        let heading_y = y;
+        y += 24.0;
+        let card_top = y;
+        let row_heights: Vec<f32> = section
+            .rows
+            .iter()
+            .map(|row| if row.description.is_empty() { 46.0 } else { 54.0 })
+            .collect();
+        let rows_h: f32 = if row_heights.is_empty() {
+            0.0
+        } else {
+            row_heights.iter().map(|h| h + row_gap).sum::<f32>() - row_gap
+        };
+        let card_h = rows_h + 28.0;
+        section_cards.push((heading_y, Rect::new(margin, card_top, content_w, card_h), row_heights));
+        y = card_top + card_h + section_gap;
+    }
+    let height = (y + 16.0).max(420.0) as u32;
+    let theme = ThemePalette::default();
+    let mut scene = Scene::new(widgets::rgba(theme.surface_dim, 1.0));
     scene.text(
         margin,
         24.0,
@@ -165,86 +219,93 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
         ControlState::default(),
         0.95,
     );
-    let card = Rect::new(margin, 104.0, content_w, height as f32 - 104.0 - 28.0);
-    widgets::card_with_elevation(&mut scene, card, &theme, Elevation::Low);
-    let inner = Insets::all(18.0).inset(card);
-    let mut y = inner.y;
-    let mut rects = Vec::with_capacity(rows.len());
-    for h in &row_heights {
-        rects.push(Rect::new(inner.x, y, inner.w, *h));
-        y += *h + row_gap;
-    }
-    for (index, (row, rect)) in rows.iter().zip(rects.iter()).enumerate() {
-        if index > 0 {
-            scene.rect(
-                rect.x,
-                rect.y - row_gap * 0.5,
-                rect.w,
-                1.0,
-                widgets::rgba(theme.outline_variant, 0.35),
-            );
-        }
-        let active = row.enabled;
-        let text_alpha = if active { 1.0 } else { 0.45 };
-        let title_size = 14.0;
-        let title_y = if row.description.is_empty() {
-            rect.cy() - title_size * 0.66
-        } else {
-            rect.y + 6.0
-        };
+    for (section, (heading_y, card, row_heights)) in sections.iter().zip(section_cards.iter()) {
         scene.text(
-            rect.x + 8.0,
-            title_y,
-            &row.title,
-            title_size,
-            TypeRole::TitleSmall.weight(),
-            widgets::rgba(theme.on_surface, text_alpha),
+            margin + 8.0,
+            *heading_y,
+            &section.title,
+            13.0,
+            600,
+            widgets::rgba(theme.primary, 1.0),
             FontFamily::Sans,
         );
-        if !row.description.is_empty() {
+        widgets::card_with_elevation(&mut scene, *card, &theme, Elevation::Low);
+        let inner = Insets::all(14.0).inset(*card);
+        let mut row_y = inner.y;
+        for (index, (row, h)) in section.rows.iter().zip(row_heights.iter()).enumerate() {
+            let rect = Rect::new(inner.x, row_y, inner.w, *h);
+            row_y += *h + row_gap;
+            if index > 0 {
+                scene.rect(
+                    rect.x,
+                    rect.y - row_gap * 0.5,
+                    rect.w,
+                    1.0,
+                    widgets::rgba(theme.outline_variant, 0.35),
+                );
+            }
+            let active = row.enabled;
+            let text_alpha = if active { 1.0 } else { 0.45 };
+            let title_size = 14.0;
+            let title_y = if row.description.is_empty() {
+                rect.cy() - title_size * 0.66
+            } else {
+                rect.y + 6.0
+            };
             scene.text(
                 rect.x + 8.0,
-                rect.y + 26.0,
-                truncate_to_width(&row.description, 11.0, content_w - 180.0),
-                11.0,
-                TypeRole::BodyMedium.weight(),
-                widgets::rgba(theme.on_surface_variant, text_alpha * 0.9),
+                title_y,
+                &row.title,
+                title_size,
+                TypeRole::TitleSmall.weight(),
+                widgets::rgba(theme.on_surface, text_alpha),
                 FontFamily::Sans,
             );
-        }
-        let control_w = 108.0;
-        let control = Rect::new(
-            rect.right() - control_w - 6.0,
-            rect.cy() - 15.0,
-            control_w,
-            30.0,
-        );
-        if row.value == "On" || row.value == "Off" {
-            widgets::switch(
-                &mut scene,
-                Rect::new(control.right() - 52.0, control.y + 2.0, 52.0, 26.0),
-                row.value == "On",
-                if row.value == "On" { 1.0 } else { 0.0 },
-                &theme,
-                ControlState {
-                    disabled: !active,
-                    ..Default::default()
-                },
+            if !row.description.is_empty() {
+                scene.text(
+                    rect.x + 8.0,
+                    rect.y + 26.0,
+                    truncate_to_width(&row.description, 11.0, content_w - 180.0),
+                    11.0,
+                    TypeRole::BodyMedium.weight(),
+                    widgets::rgba(theme.on_surface_variant, text_alpha * 0.9),
+                    FontFamily::Sans,
+                );
+            }
+            let control_w = 136.0;
+            let control = Rect::new(
+                rect.right() - control_w - 6.0,
+                rect.cy() - 15.0,
+                control_w,
+                30.0,
             );
-        } else {
-            let label = truncate_to_width(&row.value, 12.0, control_w - 22.0);
-            widgets::button(
-                &mut scene,
-                control,
-                &label,
-                &theme,
-                ButtonVariant::Tonal,
-                ControlState {
-                    disabled: !active,
-                    ..Default::default()
-                },
-                0.95,
-            );
+            if row.value == "On" || row.value == "Off" {
+                widgets::switch(
+                    &mut scene,
+                    Rect::new(control.right() - 52.0, control.y + 2.0, 52.0, 26.0),
+                    row.value == "On",
+                    if row.value == "On" { 1.0 } else { 0.0 },
+                    &theme,
+                    ControlState {
+                        disabled: !active,
+                        ..Default::default()
+                    },
+                );
+            } else {
+                let label = truncate_to_width(&row.value, 12.0, control_w - 22.0);
+                widgets::button(
+                    &mut scene,
+                    control,
+                    &label,
+                    &theme,
+                    ButtonVariant::Tonal,
+                    ControlState {
+                        disabled: !active,
+                        ..Default::default()
+                    },
+                    0.95,
+                );
+            }
         }
     }
     let mut renderer = glint::render::Renderer::new_embedded().map_err(|err| err.to_string())?;
@@ -255,7 +316,7 @@ fn cmd_render(slug: &str, out: &PathBuf) -> Result<(), String> {
     println!(
         "rendered page `{}` ({} rows) to {}",
         page.slug,
-        rows.len(),
+        total_rows,
         out.display()
     );
     Ok(())

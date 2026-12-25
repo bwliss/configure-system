@@ -23,7 +23,7 @@ impl glint::render::RippleTiming for LookConfig {
 }
 
 pub use preferences::Preferences;
-pub use prefs_schema::{PrefControl, PrefPage, PrefRow, PrefSection, PAGES};
+pub use prefs_schema::{PrefControl, PrefPage, PrefRow, PrefSection, PrefSectionLayout, PAGES};
 
 use serde_json::Value;
 

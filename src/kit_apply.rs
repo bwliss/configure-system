@@ -1307,6 +1307,36 @@ pub fn render_overrides(
         body.push(format!("    kit.workspaces({})", py_kwargs(&workspaces)));
     }
 
+    let mut idle: Vec<(String, Value)> = Vec::new();
+    for (pref_key, kit_key) in [
+        ("idleEnabled", "enabled"),
+        ("idleKeepAwake", "keep_awake"),
+        ("idleDim", "dim_enabled"),
+        ("idleLock", "lock_enabled"),
+        ("idleScreenOff", "screen_off_enabled"),
+        ("idleSuspend", "suspend_enabled"),
+    ] {
+        if let Some(value) = extra_bool(extra, pref_key) {
+            idle.push((kit_key.into(), Value::Bool(value)));
+        }
+    }
+    for (pref_key, kit_key) in [
+        ("idleDimAfter", "dim_after_secs"),
+        ("idleLockAfter", "lock_after_secs"),
+        ("idleScreenOffAfter", "screen_off_after_secs"),
+        ("idleSuspendAfter", "suspend_after_secs"),
+    ] {
+        if let Some(value) = extra_number(extra, pref_key) {
+            idle.push((
+                kit_key.into(),
+                Value::from(value.round().clamp(10.0, 86_400.0) as i64),
+            ));
+        }
+    }
+    if !idle.is_empty() {
+        body.push(format!("    kit.idle({})", py_kwargs(&idle)));
+    }
+
     let mut input: Vec<(String, Value)> = Vec::new();
     if let Some(value) = extra_number(extra, "inputRepeatRate") {
         input.push((

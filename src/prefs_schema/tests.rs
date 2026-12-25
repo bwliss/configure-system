@@ -139,8 +139,8 @@ fn extra_keys_override_and_gate_pages() {
         .unwrap()
         .sections
         .iter()
-        .find(|section| section.title == "GLASS")
-        .expect("GLASS section missing");
+        .find(|section| section.title == "Glass & blur")
+        .expect("Glass & blur section missing");
     let rows: Vec<&PrefRow> = glass_section.rows.iter().collect();
     assert_eq!(
         rows.iter().map(|row| row.control.key()).collect::<Vec<_>>(),
@@ -172,11 +172,11 @@ fn extra_keys_override_and_gate_pages() {
 
 #[test]
 fn search_finds_pages_and_controls_across_all_settings() {
-    let hits = search_settings("accent intensity");
+    let hits = search_settings("accent strength");
     assert!(!hits.is_empty());
     assert!(
         hits.iter().any(|hit| hit.key == "accentPunch"),
-        "expected accent intensity control in {hits:?}"
+        "expected accent strength control in {hits:?}"
     );
     let glass = search_settings("shell glass");
     assert!(glass
@@ -230,7 +230,7 @@ fn font_family_lists_include_unknown_saved_values_and_filter() {
         assert!(current_choice(&look, key).is_some(), "{key}");
         assert!(keys_for_slug("environment").contains(&key), "{key}");
     }
-    let page = PAGES.iter().find(|page| page.slug == "appearance").unwrap();
+    let page = PAGES.iter().find(|page| page.slug == "environment").unwrap();
     let font_rows: Vec<_> = page
         .sections
         .iter()
@@ -275,7 +275,6 @@ fn titlebar_font_list_includes_bundled_families() {
     );
     assert_eq!(current_number(&look, "titlebarFontSize"), Some(15.0));
     assert!(keys_for_slug("titlebar").contains(&"titlebarFont"));
-    assert!(keys_for_slug("windows").contains(&"titlebarFont"));
 }
 
 #[test]
@@ -344,18 +343,12 @@ fn application_font_gate_and_gsettings_writes_follow_envtool() {
 
 #[test]
 fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
-    // Lucid's TYPE card, in Lucid's exact row order: interface font,
-    // text size, sync toggle, application font + size, document
-    // font, monospace font. Document/monospace sizes are
-    // adopted/applied but never exposed (Lucid has no such sliders).
-    // Environment folded into the merged Appearance page: its
-    // sections keep their order and rows at the page tail.
-    let page = PAGES.iter().find(|page| page.slug == "appearance").unwrap();
+    let page = PAGES.iter().find(|page| page.slug == "environment").unwrap();
     let type_section = page
         .sections
         .iter()
-        .find(|section| section.title == "TYPE")
-        .expect("TYPE section missing");
+        .find(|section| section.title == "Fonts")
+        .expect("Fonts section missing");
     let type_keys: Vec<&str> = type_section
         .rows
         .iter()
@@ -373,25 +366,16 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
             "envMonoFont",
         ]
     );
-    // TYPE sits after POINTER and THEMES, before TOOLKITS, and the
-    // SYSTEM section with the Re-read action closes the merged page.
     let section_titles: Vec<&str> = page.sections.iter().map(|s| s.title).collect();
-    assert_eq!(
-        &section_titles[section_titles.len() - 5..],
-        ["POINTER", "THEMES", "TYPE", "TOOLKITS", "SYSTEM"]
-    );
+    assert_eq!(section_titles, ["Fonts", "App theming", "Pointer & reset"]);
     let machine = page.sections.last().unwrap();
-    assert_eq!(machine.rows.len(), 1);
-    assert!(matches!(
-        machine.rows[0].control,
+    assert!(machine.rows.iter().any(|row| matches!(
+        row.control,
         PrefControl::Action {
             key: "envReRead",
-            label: "Re-read"
+            label: "Reload"
         }
-    ));
-    // Text size moved here from General (Lucid exposes it only on
-    // TYPE): exactly one fontScale control across all pages, and it
-    // is this one.
+    )));
     let font_scale_pages: Vec<&str> = PAGES
         .iter()
         .filter(|page| {
@@ -402,7 +386,7 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
         })
         .map(|page| page.slug)
         .collect();
-    assert_eq!(font_scale_pages, ["appearance"]);
+    assert_eq!(font_scale_pages, ["environment"]);
 
     let look = LookConfig::default();
     let extra = Map::new();
@@ -607,9 +591,6 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
             "shotSaveFile",
             "shotRoundWindows",
             "shotLoupe",
-            "recordCountdown",
-            "recordFps",
-            "recordEncoder",
             "unpinAllCaptures",
         ]
     );
@@ -627,26 +608,12 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
             .unwrap_or_default()
     };
     assert_eq!(options_of("shotPreview"), ["preview", "notify", "none"]);
-    assert_eq!(options_of("recordCountdown"), ["0", "3", "5", "10"]);
-    assert_eq!(options_of("recordFps"), ["0", "30", "60"]);
-    assert_eq!(
-        options_of("recordEncoder"),
-        ["auto", "hardware", "software"]
-    );
 
     let look = LookConfig::default();
     let extra = Map::new();
     assert_eq!(
         current_choice_with(&look, &extra, "shotPreview").as_deref(),
         Some("preview")
-    );
-    assert_eq!(
-        current_choice_with(&look, &extra, "recordEncoder").as_deref(),
-        Some("auto")
-    );
-    assert_eq!(
-        current_choice_with(&look, &extra, "recordCountdown").as_deref(),
-        Some("3")
     );
     assert_eq!(
         current_choice_with(&look, &extra, "recordFps").as_deref(),
@@ -849,18 +816,27 @@ fn redundant_subtitles_are_removed_from_control_rows() {
         for section in page.sections {
             for row in section.rows {
                 match row.title {
-                    // A handful of non-obvious controls keep a short help line.
-                    "Arrow keys"
-                    | "Pill shape"
-                    | "Step"
+                    // Only non-obvious controls carry a brief help line.
+                    "Match wallpaper brightness"
+                    | "Palette style"
+                    | "Glass level"
+                    | "Navigation keys"
+                    | "Card height"
+                    | "Size falloff"
+                    | "App theme"
+                    | "Reload system defaults"
+                    | "Panel popups"
+                    | "Outline thickness"
+                    | "Styled right-click menus"
                     | "My colour hue"
                     | "My colour saturation"
-                    | "Leading edge arrival"
-                    | "Trailing edge departure"
-                    | "Absorb depth"
-                    | "Curvature"
-                    | "Tail fade"
-                    | "Warn below" => assert!(
+                    | "Front speed"
+                    | "Back delay"
+                    | "Dock pull"
+                    | "Curve bend"
+                    | "End fade"
+                    | "Grace period"
+                    | "Warning threshold" => assert!(
                         !row.description.is_empty(),
                         "{} needs its help line",
                         row.title

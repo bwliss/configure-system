@@ -296,7 +296,7 @@ pub fn default_number(key: &str) -> Option<f32> {
 pub(crate) const THEME_WALLPAPER_ROWS: &[PrefRow] = &[
     toggle_row!("Live wallpapers", "liveWallpapers"),
     choice_row!(
-        "Wallpaper transition",
+        "Transition effect",
         "wallTransType",
         &[
             PrefChoice {
@@ -326,7 +326,7 @@ pub(crate) const THEME_WALLPAPER_ROWS: &[PrefRow] = &[
         " s",
         1
     ),
-    toggle_row!("Wallpaper previews", "wallpaperPreview"),
+    toggle_row!("Show previews", "wallpaperPreview"),
 ];
 
 pub(crate) const THEME_GALLERY_ROWS: &[PrefRow] = &[
@@ -336,11 +336,11 @@ pub(crate) const THEME_GALLERY_ROWS: &[PrefRow] = &[
         &[
             PrefChoice {
                 value: "matugen",
-                label: "Matugen"
+                label: "Wallpaper"
             },
             PrefChoice {
                 value: "custom",
-                label: "My colour"
+                label: "Custom"
             },
             PrefChoice {
                 value: "pywal",
@@ -365,7 +365,7 @@ pub(crate) const THEME_GALLERY_ROWS: &[PrefRow] = &[
         ]
     ),
     PrefRow {
-        title: "My colour",
+        title: "Custom colour",
         description: "",
         control: PrefControl::Action {
             key: "chooseThemeColor",
@@ -377,7 +377,7 @@ pub(crate) const THEME_GALLERY_ROWS: &[PrefRow] = &[
         }),
     },
     choice_row!(
-        "Light or dark",
+        "Appearance mode",
         "colorMode",
         &[
             PrefChoice {
@@ -390,7 +390,14 @@ pub(crate) const THEME_GALLERY_ROWS: &[PrefRow] = &[
             },
         ]
     ),
-    toggle_row!("Follow the wallpaper", "autoColorMode"),
+    PrefRow {
+        title: "Match wallpaper brightness",
+        description: "Switch between light and dark automatically from the wallpaper.",
+        control: PrefControl::Toggle {
+            key: "autoColorMode",
+        },
+        gate: None,
+    },
 ];
 
 pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
@@ -414,10 +421,14 @@ pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
                 value: "bento",
                 label: "Bento"
             },
+            PrefChoice {
+                value: "3d",
+                label: "3D"
+            },
         ]
     ),
     choice_row!(
-        "Scroll axis",
+        "Scroll direction",
         "wallpaperScrollAxis",
         &[
             PrefChoice {
@@ -431,26 +442,26 @@ pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
         ]
     ),
     PrefRow {
-        title: "Arrow keys",
-        description: "Which arrow keys move through wallpapers in the picker.",
+        title: "Navigation keys",
+        description: "Arrow keys that move between wallpapers.",
         control: PrefControl::Choice {
             key: "wallpaperPickerKeys",
             options: &[
                 PrefChoice {
                     value: "sides",
-                    label: "Left and right",
+                    label: "Left & right",
                 },
                 PrefChoice {
                     value: "updown",
-                    label: "Up and down",
+                    label: "Up & down",
                 },
             ],
         },
         gate: None,
     },
     PrefRow {
-        title: "Pill shape",
-        description: "How tall the pills around the open wallpaper are.",
+        title: "Card height",
+        description: "Height of cards beside the selected wallpaper.",
         control: PrefControl::Choice {
             key: "wallpaperPillsShape",
             options: &[
@@ -474,8 +485,8 @@ pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
         }),
     },
     PrefRow {
-        title: "Step",
-        description: "How quickly cards shrink away from the middle one.",
+        title: "Size falloff",
+        description: "How quickly side cards shrink away from the center.",
         control: PrefControl::Choice {
             key: "wallpaperStripSteps",
             options: &[
@@ -489,7 +500,7 @@ pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
                 },
                 PrefChoice {
                     value: "steep",
-                    label: "Marked",
+                    label: "Steep",
                 },
             ],
         },
@@ -499,7 +510,7 @@ pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
         }),
     },
     number_row!(
-        "Neighbours",
+        "Side previews",
         "wallpaperStripSides",
         2.0,
         3.0,
@@ -512,7 +523,7 @@ pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
         }
     ),
     number_row!(
-        "Rows",
+        "Grid rows",
         "wallpaperTilesRows",
         2.0,
         5.0,
@@ -543,7 +554,7 @@ pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
         }
     ),
     choice_row!(
-        "Main wallpaper",
+        "Featured size",
         "wallpaperBentoHero",
         &[
             PrefChoice {
@@ -565,7 +576,7 @@ pub(crate) const THEME_WALLPAPER_PICKER_ROWS: &[PrefRow] = &[
         }
     ),
     toggle_row!(
-        "Show previous",
+        "Show previous wallpaper",
         "wallpaperBentoPrev",
         PrefGate::Is {
             key: "wallpaperPickerStyle",
@@ -581,71 +592,66 @@ pub static THEME_PAGE: PrefPage = PrefPage {
     group: "APPEARANCE",
     icon: "wallpaper",
     sections: &[
-        PrefSection {
-            title: "THEME",
-            rows: THEME_GALLERY_ROWS,
-        },
-        PrefSection {
-            title: "WALLPAPER",
-            rows: THEME_WALLPAPER_ROWS,
-        },
-        PrefSection {
-            title: "WALLPAPER PICKER",
-            rows: THEME_WALLPAPER_PICKER_ROWS,
-        },
+        PrefSection::list("THEME", THEME_GALLERY_ROWS),
+        PrefSection::list("WALLPAPER", THEME_WALLPAPER_ROWS),
+        PrefSection::list("WALLPAPER PICKER", THEME_WALLPAPER_PICKER_ROWS),
     ],
 };
 
 pub(crate) const COLOUR_SCHEME_ROWS: &[PrefRow] = &[
-    number_row!("Accent intensity", "accentPunch", 1.0, 2.0, 0.05, "x", 2),
-    choice_row!(
-        "Matugen scheme",
-        "matugenScheme",
-        &[
-            PrefChoice {
-                value: "scheme-tonal-spot",
-                label: "Tonal spot"
-            },
-            PrefChoice {
-                value: "scheme-vibrant",
-                label: "Vibrant"
-            },
-            PrefChoice {
-                value: "scheme-expressive",
-                label: "Expressive"
-            },
-            PrefChoice {
-                value: "scheme-fidelity",
-                label: "Fidelity"
-            },
-            PrefChoice {
-                value: "scheme-content",
-                label: "Content"
-            },
-            PrefChoice {
-                value: "scheme-rainbow",
-                label: "Rainbow"
-            },
-            PrefChoice {
-                value: "scheme-fruit-salad",
-                label: "Fruit salad"
-            },
-            PrefChoice {
-                value: "scheme-neutral",
-                label: "Neutral"
-            },
-            PrefChoice {
-                value: "scheme-monochrome",
-                label: "Monochrome"
-            },
-        ]
-    ),
+    number_row!("Accent strength", "accentPunch", 1.0, 2.0, 0.05, "x", 2),
+    PrefRow {
+        title: "Palette style",
+        description: "How accent colours are built from your wallpaper.",
+        control: PrefControl::Choice {
+            key: "matugenScheme",
+            options: &[
+                PrefChoice {
+                    value: "scheme-tonal-spot",
+                    label: "Tonal spot",
+                },
+                PrefChoice {
+                    value: "scheme-vibrant",
+                    label: "Vibrant",
+                },
+                PrefChoice {
+                    value: "scheme-expressive",
+                    label: "Expressive",
+                },
+                PrefChoice {
+                    value: "scheme-fidelity",
+                    label: "Fidelity",
+                },
+                PrefChoice {
+                    value: "scheme-content",
+                    label: "Content",
+                },
+                PrefChoice {
+                    value: "scheme-rainbow",
+                    label: "Rainbow",
+                },
+                PrefChoice {
+                    value: "scheme-fruit-salad",
+                    label: "Fruit salad",
+                },
+                PrefChoice {
+                    value: "scheme-neutral",
+                    label: "Neutral",
+                },
+                PrefChoice {
+                    value: "scheme-monochrome",
+                    label: "Monochrome",
+                },
+            ],
+        },
+        gate: None,
+    },
     number_row!("Contrast", "matugenContrast", 0.0, 1.0, 0.05, "", 2),
 ];
 
 pub(crate) const COLOUR_SURFACE_ROWS: &[PrefRow] = &[
     number_row!("Surface darkness", "surfaceDarkness", 0.0, 0.8, 0.05, "", 2),
-    number_row!("Accent tint", "surfaceTint", 0.0, 1.0, 0.05, "", 2),
+    number_row!("Surface tint", "surfaceTint", 0.0, 1.0, 0.05, "", 2),
 ];
 
 pub static COLOURS_PAGE: PrefPage = PrefPage {
@@ -655,14 +661,8 @@ pub static COLOURS_PAGE: PrefPage = PrefPage {
     group: "APPEARANCE",
     icon: "format_color_fill",
     sections: &[
-        PrefSection {
-            title: "PALETTE GENERATION",
-            rows: COLOUR_SCHEME_ROWS,
-        },
-        PrefSection {
-            title: "SURFACES",
-            rows: COLOUR_SURFACE_ROWS,
-        },
+        PrefSection::list("PALETTE GENERATION", COLOUR_SCHEME_ROWS),
+        PrefSection::list("SURFACES", COLOUR_SURFACE_ROWS),
     ],
 };
 
@@ -739,30 +739,10 @@ pub static PALETTES_PAGE: PrefPage = PrefPage {
     group: "APPEARANCE",
     icon: "colors",
     sections: &[
-        PrefSection {
-            title: "GALLERY",
-            rows: PALETTE_ROWS,
-        },
-        PrefSection {
-            title: "CUSTOM PALETTE",
-            rows: PALETTE_CUSTOM_ROWS,
-        },
+        PrefSection::list("GALLERY", PALETTE_ROWS),
+        PrefSection::list("CUSTOM PALETTE", PALETTE_CUSTOM_ROWS),
     ],
 };
-
-// Lucid's legacy-cursor toggle and pointer-colour choice have no
-// Bwliss equivalent (the shell draws no pointer; KitWM owns the
-// cursor) and were removed rather than shown dead. Cursor size
-// reaches KitWM through kit_apply, so it stays.
-pub(crate) const ENV_POINTER_ROWS: &[PrefRow] = &[number_row!(
-    "Cursor size",
-    "cursorSize",
-    16.0,
-    64.0,
-    4.0,
-    " px",
-    0
-)];
 
 macro_rules! font_row {
     ($title:expr, $key:expr) => {
@@ -804,14 +784,14 @@ macro_rules! action_row {
 pub(crate) const ENV_FONT_ROWS: &[PrefRow] = &[
     font_row!("Interface font", "fontFamily"),
     number_row!("Text size", "fontScale", 0.9, 1.5, 0.05, "x", 2),
-    toggle_row!("Applications use the same font", "envFontSync"),
+    toggle_row!("Use same font in apps", "envFontSync"),
     font_row!(
-        "Application font",
+        "App font",
         "envAppFont",
         PrefGate::Off { key: "envFontSync" }
     ),
     number_row!(
-        "Application text size",
+        "App font size",
         "envAppFontSize",
         7.0,
         18.0,
@@ -823,97 +803,85 @@ pub(crate) const ENV_FONT_ROWS: &[PrefRow] = &[
     font_row!("Monospace font", "envMonoFont"),
 ];
 
-/// Lucid's THIS MACHINE card: the re-read action (confirm, then reset
-/// the env keys so the machine is adopted afresh).
-pub(crate) const ENV_MACHINE_ROWS: &[PrefRow] = &[action_row!(
-    "Re-read from the system",
-    "envReRead",
-    "Re-read"
-)];
+pub(crate) const ENV_MACHINE_ROWS: &[PrefRow] = &[
+    number_row!("Cursor size", "cursorSize", 16.0, 64.0, 4.0, " px", 0),
+    PrefRow {
+        title: "Reload system defaults",
+        description: "Clear overrides and detect fonts and themes from the system.",
+        control: PrefControl::Action {
+            key: "envReRead",
+            label: "Reload",
+        },
+        gate: None,
+    },
+];
 
-// Lucid's legacy-icons toggle was removed: Bwliss always resolves
-// app icons through the system icon themes, so there is no built-in
-// set for the toggle to switch away from.
-pub(crate) const ENV_THEME_ROWS: &[PrefRow] = &[choice_row!(
-    "Light or dark",
-    "envThemeMode",
-    &[
-        PrefChoice {
-            value: "auto",
-            label: "Auto"
+pub(crate) const ENV_THEME_ROWS: &[PrefRow] = &[
+    PrefRow {
+        title: "App theme",
+        description: "Light or dark preference sent to GTK and Qt apps.",
+        control: PrefControl::Choice {
+            key: "envThemeMode",
+            options: &[
+                PrefChoice {
+                    value: "auto",
+                    label: "Auto",
+                },
+                PrefChoice {
+                    value: "dark",
+                    label: "Dark",
+                },
+                PrefChoice {
+                    value: "light",
+                    label: "Light",
+                },
+            ],
         },
-        PrefChoice {
-            value: "dark",
-            label: "Dark"
-        },
-        PrefChoice {
-            value: "light",
-            label: "Light"
-        },
-    ]
-)];
-
-pub(crate) const ENV_TOOLKIT_ROWS: &[PrefRow] = &[
-    toggle_row!("GTK applications", "envApplyGtk"),
-    toggle_row!("Qt applications", "envApplyQt"),
-    toggle_row!("Hyprland environment", "envApplyHypr"),
+        gate: None,
+    },
+    toggle_row!("Style GTK apps", "envApplyGtk"),
+    toggle_row!("Style Qt apps", "envApplyQt"),
+    toggle_row!("Sync compositor environment", "envApplyHypr"),
 ];
 
 pub static ENVIRONMENT_PAGE: PrefPage = PrefPage {
     slug: "environment",
-    title: "Environment",
-    blurb: "Cursors, icons, fonts and application themes across GTK, Qt and the compositor.",
+    title: "Fonts & Apps",
+    blurb: "System fonts, pointer size and themes for GTK and Qt apps.",
     group: "APPEARANCE",
     icon: "format_paint",
     sections: &[
-        PrefSection {
-            title: "POINTER",
-            rows: ENV_POINTER_ROWS,
-        },
-        PrefSection {
-            title: "THEMES",
-            rows: ENV_THEME_ROWS,
-        },
-        PrefSection {
-            title: "TYPE",
-            rows: ENV_FONT_ROWS,
-        },
-        PrefSection {
-            title: "TOOLKITS",
-            rows: ENV_TOOLKIT_ROWS,
-        },
-        PrefSection {
-            title: "System integration",
-            rows: ENV_MACHINE_ROWS,
-        },
+        PrefSection::list("Fonts", ENV_FONT_ROWS),
+        PrefSection::list("App theming", ENV_THEME_ROWS),
+        PrefSection::list("Pointer & reset", ENV_MACHINE_ROWS),
     ],
 };
 
 const WIDGET_DESKTOP_ROWS: &[PrefRow] = &[
-    toggle_row!("Desktop icons", "desktopIcons"),
+    toggle_row!("Show desktop icons", "desktopIcons"),
     toggle_row!(
-        "Show Home",
+        "Home folder",
         "desktopIconsHome",
         PrefGate::On {
             key: "desktopIcons"
         }
     ),
     toggle_row!(
-        "Show Trash",
+        "Trash",
         "desktopIconsTrash",
         PrefGate::On {
             key: "desktopIcons"
         }
     ),
     toggle_row!(
-        "Animate icons",
+        "Icon animations",
         "desktopIconsAnimate",
         PrefGate::On {
             key: "desktopIcons"
         }
     ),
     choice_row!(
-        "When dropping onto the desktop",
+        "When dropping files",
         "desktopDropAction",
         &[
             PrefChoice {
@@ -929,53 +897,57 @@ const WIDGET_DESKTOP_ROWS: &[PrefRow] = &[
             key: "desktopIcons"
         }
     ),
-    toggle_row!("Widgets", "widgetsEnabled"),
+];
+
+const WIDGET_BEHAVIOUR_ROWS: &[PrefRow] = &[
+    toggle_row!("Show desktop widgets", "widgetsEnabled"),
     toggle_row!(
-        "Snap while dragging",
+        "Snap to grid",
         "widgetsSnap",
         PrefGate::On {
             key: "widgetsEnabled"
         }
     ),
     toggle_row!(
-        "Pin everything",
+        "Show on all workspaces",
         "widgetsPinAll",
+        PrefGate::On {
+            key: "widgetsEnabled"
+        }
+    ),
+    toggle_row!(
+        "Hide behind fullscreen",
+        "widgetsHideFullscreen",
         PrefGate::On {
             key: "widgetsEnabled"
         }
     ),
 ];
 
-const WIDGET_BEHAVIOUR_ROWS: &[PrefRow] = &[toggle_row!(
-    "Hide for fullscreen windows",
-    "widgetsHideFullscreen",
-    PrefGate::On {
-        key: "widgetsEnabled"
-    }
-)];
-
 pub static WIDGETS_PAGE: PrefPage = PrefPage {
     slug: "widgets",
-    title: "Widgets",
-    blurb: "Cards you place on the desktop and arrange yourself.",
+    title: "Desktop & Widgets",
+    blurb: "Desktop icons and interactive cards you arrange on the desktop.",
     group: "DESKTOP",
     icon: "widgets",
     sections: &[
-        PrefSection {
-            title: "ON THE DESKTOP",
-            rows: WIDGET_DESKTOP_ROWS,
-        },
-        PrefSection {
-            title: "BEHAVIOUR",
-            rows: WIDGET_BEHAVIOUR_ROWS,
-        },
+        PrefSection::list("Desktop icons", WIDGET_DESKTOP_ROWS),
+        PrefSection::list("Widgets", WIDGET_BEHAVIOUR_ROWS),
     ],
 };
 
 const WINDOW_GAP_ROWS: &[PrefRow] = &[
-    number_row!("Between windows", "windowGapsIn", 0.0, 40.0, 1.0, " px", 0),
     number_row!(
-        "Around the edges",
+        "Gap between windows",
+        "windowGapsIn",
+        0.0,
+        40.0,
+        1.0,
+        " px",
+        0
+    ),
+    number_row!(
+        "Screen edge gap",
         "windowGapsOut",
         0.0,
         40.0,
@@ -983,9 +955,17 @@ const WINDOW_GAP_ROWS: &[PrefRow] = &[
         " px",
         0
     ),
-    number_row!("Border size", "windowBorderSize", 0.0, 8.0, 1.0, " px", 0),
     number_row!(
-        "Corner rounding",
+        "Border thickness",
+        "windowBorderSize",
+        0.0,
+        8.0,
+        1.0,
+        " px",
+        0
+    ),
+    number_row!(
+        "Corner radius",
         "windowRounding",
         0.0,
         32.0,
@@ -996,11 +976,10 @@ const WINDOW_GAP_ROWS: &[PrefRow] = &[
 ];
 
 const WINDOW_LOOK_ROWS: &[PrefRow] = &[
-    toggle_row!("Animations", "windowAnimations"),
-    toggle_row!("Shadow", "windowShadow"),
+    toggle_row!("Window shadows", "windowShadow"),
     toggle_row!("Dim unfocused windows", "windowDimInactive"),
     number_row!(
-        "Dim amount",
+        "Dim strength",
         "windowDimAmount",
         0.0,
         1.0,
@@ -1011,8 +990,12 @@ const WINDOW_LOOK_ROWS: &[PrefRow] = &[
             key: "windowDimInactive"
         }
     ),
+];
+
+const WINDOW_ALL_EASING_ROWS: &[PrefRow] = &[
+    toggle_row!("Window animations", "windowAnimations"),
     number_row!(
-        "Dim-in time",
+        "Dim-in speed",
         "windowDimInMs",
         0.0,
         1000.0,
@@ -1024,7 +1007,7 @@ const WINDOW_LOOK_ROWS: &[PrefRow] = &[
         }
     ),
     number_row!(
-        "Dim-out time",
+        "Dim-out speed",
         "windowDimOutMs",
         0.0,
         1000.0,
@@ -1035,33 +1018,8 @@ const WINDOW_LOOK_ROWS: &[PrefRow] = &[
             key: "windowDimInactive"
         }
     ),
-    toggle_row!("Resize on border", "windowResizeOnBorder"),
-];
-
-const WINDOW_DIM_EASING_ROWS: &[PrefRow] = &[
     easing_row!(
-        "Dim-in easing",
-        "windowDimInEasing",
-        [0.05, 0.7, 0.1, 1.0],
-        [190.0, 21.0, 1.0],
-        PrefGate::On {
-            key: "windowDimInactive"
-        }
-    ),
-    easing_row!(
-        "Dim-out easing",
-        "windowDimOutEasing",
-        [0.05, 0.7, 0.1, 1.0],
-        [190.0, 21.0, 1.0],
-        PrefGate::On {
-            key: "windowDimInactive"
-        }
-    ),
-];
-
-const WINDOW_EASING_ROWS: &[PrefRow] = &[
-    easing_row!(
-        "Open animation",
+        "Open window",
         "animOpenEasing",
         [0.05, 0.9, 0.1, 1.0],
         [190.0, 21.0, 1.0],
@@ -1070,7 +1028,7 @@ const WINDOW_EASING_ROWS: &[PrefRow] = &[
         }
     ),
     easing_row!(
-        "Close animation",
+        "Close window",
         "animCloseEasing",
         [0.05, 0.9, 0.1, 1.0],
         [190.0, 21.0, 1.0],
@@ -1079,7 +1037,7 @@ const WINDOW_EASING_ROWS: &[PrefRow] = &[
         }
     ),
     easing_row!(
-        "Maximize animation",
+        "Maximize",
         "animMaximizeEasing",
         [0.25, 0.46, 0.45, 0.94],
         [190.0, 21.0, 1.0],
@@ -1088,7 +1046,7 @@ const WINDOW_EASING_ROWS: &[PrefRow] = &[
         }
     ),
     easing_row!(
-        "Move / resize animation",
+        "Move & resize",
         "animMoveEasing",
         [0.05, 0.7, 0.1, 1.0],
         [190.0, 21.0, 1.0],
@@ -1123,11 +1081,29 @@ const WINDOW_EASING_ROWS: &[PrefRow] = &[
             key: "windowAnimations"
         }
     ),
+    easing_row!(
+        "Dim in",
+        "windowDimInEasing",
+        [0.05, 0.7, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
+    easing_row!(
+        "Dim out",
+        "windowDimOutEasing",
+        [0.05, 0.7, 0.1, 1.0],
+        [190.0, 21.0, 1.0],
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
 ];
 
 const WINDOW_BEHAVIOUR_ROWS: &[PrefRow] = &[
     choice_row!(
-        "Layout",
+        "Tiling layout",
         "windowLayout",
         &[
             PrefChoice {
@@ -1153,90 +1129,66 @@ const WINDOW_BEHAVIOUR_ROWS: &[PrefRow] = &[
         ]
     ),
     toggle_row!("Focus follows mouse", "windowFollowMouse"),
-    toggle_row!("Focus on activate", "windowFocusOnActivate"),
+    toggle_row!("Focus requesting app", "windowFocusOnActivate"),
+    toggle_row!("Resize from window edges", "windowResizeOnBorder"),
 ];
 
 pub static WINDOWS_PAGE: PrefPage = PrefPage {
     slug: "windows",
     title: "Windows",
-    blurb:
-        "How windows are drawn, decorated, animated and tiled, and how KitWM hands them the focus.",
+    blurb: "Window tiling, spacing, shadows, workspaces and animation curves.",
     group: "DESKTOP",
     icon: "select_window",
-    // Host page for the folded Titlebar, ContextMenus, Genie and
-    // Workspaces pages (their statics remain for per-slug reset keys).
     sections: &[
-        PrefSection {
-            title: "GAPS & BORDERS",
-            rows: WINDOW_GAP_ROWS,
-        },
-        PrefSection {
-            title: "DECORATION",
-            rows: WINDOW_LOOK_ROWS,
-        },
-        PrefSection {
-            title: "DIM EASING",
-            rows: WINDOW_DIM_EASING_ROWS,
-        },
-        PrefSection {
-            title: "ANIMATION EASING",
-            rows: WINDOW_EASING_ROWS,
-        },
-        PrefSection {
-            title: "BEHAVIOUR",
-            rows: WINDOW_BEHAVIOUR_ROWS,
-        },
-        PrefSection {
-            title: "TITLEBARS",
-            rows: TITLEBAR_SURFACE_ROWS,
-        },
-        PrefSection {
-            title: "TEXT & VARIABLE FONT",
-            rows: TITLEBAR_TEXT_ROWS,
-        },
-        PrefSection {
-            title: "SHAPE & BEHAVIOUR",
-            rows: TITLEBAR_SHAPE_ROWS,
-        },
-        PrefSection {
-            title: "CONTEXT MENUS",
-            rows: CONTEXT_MENU_SURFACE_ROWS,
-        },
-        PrefSection {
-            title: "MENU SHAPE",
-            rows: CONTEXT_MENU_SHAPE_ROWS,
-        },
-        PrefSection {
-            title: "Minimise and restore",
-            rows: COMPOSITOR_EFFECT_ROWS,
-        },
-        PrefSection {
-            title: "GENIE TIMING",
-            rows: GENIE_TIMING_ROWS,
-        },
-        PrefSection {
-            title: "GENIE FUNNEL",
-            rows: GENIE_SHAPE_ROWS,
-        },
-        PrefSection {
-            title: "WORKSPACE SWITCHING",
-            rows: WORKSPACE_SWITCH_ROWS,
-        },
-        PrefSection {
-            title: "WORKSPACE INDICATOR",
-            rows: WORKSPACE_BAR_ROWS,
-        },
+        PrefSection::list("Layout & focus", WINDOW_BEHAVIOUR_ROWS),
+        PrefSection::list("Gaps & borders", WINDOW_GAP_ROWS),
+        PrefSection::list("Effects & dimming", WINDOW_LOOK_ROWS),
+        PrefSection::list("Workspaces", WORKSPACE_SWITCH_ROWS),
+        PrefSection::collapsible("Animations", WINDOW_ALL_EASING_ROWS),
     ],
 };
 
-/// KitWM-wide effects and backdrop blur (`kit.effects` / `kit.blur`),
-/// rendered below the Compositor page's KitWM/Hyprland head. Values
-/// here are emitted only when saved, so the compositor file stays in
-/// charge of anything unset.
-const COMPOSITOR_EFFECT_ROWS: &[PrefRow] = &[toggle_row!(
-    "Genie minimise animation",
-    "compositorGenieEnabled"
-)];
+const COMPOSITOR_EFFECT_ROWS: &[PrefRow] = &[
+    toggle_row!("Window animations", "windowAnimations"),
+    toggle_row!("Window shadows", "windowShadow"),
+    toggle_row!("Dim unfocused windows", "windowDimInactive"),
+    number_row!(
+        "Dim strength",
+        "windowDimAmount",
+        0.0,
+        1.0,
+        0.01,
+        "",
+        2,
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
+    number_row!(
+        "Dim-in speed",
+        "windowDimInMs",
+        0.0,
+        1000.0,
+        10.0,
+        " ms",
+        0,
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
+    number_row!(
+        "Dim-out speed",
+        "windowDimOutMs",
+        0.0,
+        1000.0,
+        10.0,
+        " ms",
+        0,
+        PrefGate::On {
+            key: "windowDimInactive"
+        }
+    ),
+];
 
 pub(crate) const COMPOSITOR_BLUR_ROWS: &[PrefRow] = &[
     number_row!("Blur passes", "compositorBlurPasses", 1.0, 8.0, 1.0, "", 0),
@@ -1254,38 +1206,21 @@ pub(crate) const COMPOSITOR_BLUR_ROWS: &[PrefRow] = &[
 pub static COMPOSITOR_PAGE: PrefPage = PrefPage {
     slug: "compositor",
     title: "Compositor",
-    blurb: "KitWM effects and backdrop blur, applied live as you change them.",
+    blurb: "KitWM effects, blur, workspaces and window chrome, applied live.",
     group: "DESKTOP",
     icon: "computer",
     sections: &[
-        PrefSection {
-            title: "EFFECTS",
-            rows: COMPOSITOR_EFFECT_ROWS,
-        },
-        PrefSection {
-            title: "BACKDROP BLUR",
-            rows: COMPOSITOR_BLUR_ROWS,
-        },
+        PrefSection::list("Effects & dimming", COMPOSITOR_EFFECT_ROWS),
+        PrefSection::list("Backdrop blur", COMPOSITOR_BLUR_ROWS),
+        PrefSection::list("Window layout & gaps", WINDOW_GAP_ROWS),
+        PrefSection::list("Workspaces", WORKSPACE_SWITCH_ROWS),
+        PrefSection::list("Interaction", WINDOW_BEHAVIOUR_ROWS),
+        PrefSection::collapsible("Animations", WINDOW_ALL_EASING_ROWS),
     ],
 };
 
-const TITLEBAR_SURFACE_ROWS: &[PrefRow] = &[
-    toggle_row!("Draw titlebars", "titlebarEnabled"),
-    number_row!(
-        "Opacity",
-        "titlebarOpacity",
-        0.3,
-        1.0,
-        0.05,
-        "",
-        2,
-        PrefGate::On {
-            key: "titlebarEnabled"
-        }
-    ),
-];
-
-const TITLEBAR_SHAPE_ROWS: &[PrefRow] = &[
+const TITLEBAR_MAIN_ROWS: &[PrefRow] = &[
+    toggle_row!("Show window titlebars", "titlebarEnabled"),
     number_row!(
         "Height",
         "titlebarHeight",
@@ -1310,15 +1245,27 @@ const TITLEBAR_SHAPE_ROWS: &[PrefRow] = &[
             key: "titlebarEnabled"
         }
     ),
+    number_row!(
+        "Opacity",
+        "titlebarOpacity",
+        0.3,
+        1.0,
+        0.05,
+        "",
+        2,
+        PrefGate::On {
+            key: "titlebarEnabled"
+        }
+    ),
     toggle_row!(
-        "Attach to the window",
+        "Attach to window",
         "titlebarAttach",
         PrefGate::On {
             key: "titlebarEnabled"
         }
     ),
     toggle_row!(
-        "Double-click to maximise",
+        "Double-click to maximize",
         "titlebarDoubleClick",
         PrefGate::On {
             key: "titlebarEnabled"
@@ -1365,8 +1312,11 @@ const TITLEBAR_TEXT_ROWS: &[PrefRow] = &[
             key: "titlebarEnabled"
         }
     ),
+];
+
+const TITLEBAR_AXES_ROWS: &[PrefRow] = &[
     number_row!(
-        "Weight axis (wght)",
+        "Weight",
         "titlebarFontAxisWght",
         100.0,
         1000.0,
@@ -1378,7 +1328,7 @@ const TITLEBAR_TEXT_ROWS: &[PrefRow] = &[
         }
     ),
     number_row!(
-        "Roundness axis (ROND)",
+        "Roundness",
         "titlebarFontAxisRond",
         0.0,
         100.0,
@@ -1390,7 +1340,7 @@ const TITLEBAR_TEXT_ROWS: &[PrefRow] = &[
         }
     ),
     number_row!(
-        "Optical size axis (opsz)",
+        "Optical size",
         "titlebarFontAxisOpsz",
         6.0,
         72.0,
@@ -1403,39 +1353,24 @@ const TITLEBAR_TEXT_ROWS: &[PrefRow] = &[
     ),
 ];
 
-pub static TITLEBAR_PAGE: PrefPage = PrefPage {
-    slug: "titlebar",
-    title: "Titlebars",
-    blurb: "The header above every window: controls, app icon, title, layout and per-window rules.",
-    group: "DESKTOP",
-    icon: "top_panel_open",
-    sections: &[
-        PrefSection {
-            title: "TITLEBARS",
-            rows: TITLEBAR_SURFACE_ROWS,
+const TITLEBAR_CONTEXT_MENU_ROWS: &[PrefRow] = &[
+    PrefRow {
+        title: "Styled right-click menus",
+        description: "Draw app right-click menus with Material surfaces.",
+        control: PrefControl::Toggle {
+            key: "contextMenuStyled",
         },
-        PrefSection {
-            title: "TEXT & VARIABLE FONT",
-            rows: TITLEBAR_TEXT_ROWS,
-        },
-        PrefSection {
-            title: "SHAPE & BEHAVIOUR",
-            rows: TITLEBAR_SHAPE_ROWS,
-        },
-    ],
-};
-
-const CONTEXT_MENU_SURFACE_ROWS: &[PrefRow] = &[
-    toggle_row!("Style context menus", "contextMenuStyled"),
+        gate: None,
+    },
     toggle_row!(
-        "Follow the theme",
+        "Match system theme",
         "contextMenuFollowTheme",
         PrefGate::On {
             key: "contextMenuStyled"
         }
     ),
     number_row!(
-        "Menu opacity",
+        "Opacity",
         "contextMenuOpacity",
         0.3,
         1.0,
@@ -1446,9 +1381,6 @@ const CONTEXT_MENU_SURFACE_ROWS: &[PrefRow] = &[
             key: "contextMenuStyled"
         }
     ),
-];
-
-const CONTEXT_MENU_SHAPE_ROWS: &[PrefRow] = &[
     number_row!(
         "Corner radius",
         "contextMenuRadius",
@@ -1499,36 +1431,10 @@ const CONTEXT_MENU_SHAPE_ROWS: &[PrefRow] = &[
     ),
 ];
 
-pub static CONTEXT_MENUS_PAGE: PrefPage = PrefPage {
-    slug: "contextmenus",
-    title: "Context Menus",
-    blurb: "Wine's right-click menus drawn with Material surfaces, type and hover pills.",
-    group: "DESKTOP",
-    icon: "menu",
-    sections: &[
-        PrefSection {
-            title: "CONTEXT MENUS",
-            rows: CONTEXT_MENU_SURFACE_ROWS,
-        },
-        PrefSection {
-            title: "SHAPE",
-            rows: CONTEXT_MENU_SHAPE_ROWS,
-        },
-    ],
-};
-
-const GENIE_TIMING_ROWS: &[PrefRow] = &[
+const GENIE_ALL_ROWS: &[PrefRow] = &[
+    number_row!("Fold speed", "genieFoldMs", 100.0, 1000.0, 10.0, " ms", 0),
     number_row!(
-        "Fold duration",
-        "genieFoldMs",
-        100.0,
-        1000.0,
-        10.0,
-        " ms",
-        0
-    ),
-    number_row!(
-        "Unfold duration",
+        "Unfold speed",
         "genieUnfoldMs",
         100.0,
         1000.0,
@@ -1536,12 +1442,9 @@ const GENIE_TIMING_ROWS: &[PrefRow] = &[
         " ms",
         0
     ),
-];
-
-const GENIE_SHAPE_ROWS: &[PrefRow] = &[
     PrefRow {
-        title: "Leading edge arrival",
-        description: "When the near edge reaches the dock icon, as a fraction of the fold.",
+        title: "Front speed",
+        description: "When the leading edge reaches the dock.",
         control: PrefControl::Number {
             key: "genieLead",
             min: 0.0,
@@ -1553,8 +1456,8 @@ const GENIE_SHAPE_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
-        title: "Trailing edge departure",
-        description: "When the far edge leaves the window, as a fraction of the fold.",
+        title: "Back delay",
+        description: "When the far edge starts moving.",
         control: PrefControl::Number {
             key: "genieTrail",
             min: 0.0,
@@ -1566,7 +1469,7 @@ const GENIE_SHAPE_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
-        title: "Absorb depth",
+        title: "Dock pull",
         description: "How deep the funnel dips into the dock icon.",
         control: PrefControl::Number {
             key: "genieAbsorb",
@@ -1579,8 +1482,8 @@ const GENIE_SHAPE_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
-        title: "Curvature",
-        description: "How curved the funnel's sides are.",
+        title: "Curve bend",
+        description: "How curved the funnel edges are.",
         control: PrefControl::Number {
             key: "genieCurve",
             min: 0.0,
@@ -1592,8 +1495,8 @@ const GENIE_SHAPE_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
-        title: "Tail fade",
-        description: "How early the tail fades as it narrows.",
+        title: "End fade",
+        description: "How early the narrow tail fades out.",
         control: PrefControl::Number {
             key: "genieTailFade",
             min: 0.0,
@@ -1606,29 +1509,39 @@ const GENIE_SHAPE_ROWS: &[PrefRow] = &[
     },
 ];
 
-pub static GENIE_PAGE: PrefPage = PrefPage {
-    slug: "genie",
-    title: "Genie",
-    blurb: "The funnel that carries a window into its dock icon, and every value it is built from.",
+pub static TITLEBAR_PAGE: PrefPage = PrefPage {
+    slug: "titlebar",
+    title: "Titlebars & Menus",
+    blurb: "Window headers, right-click menus and the minimize effect.",
     group: "DESKTOP",
-    icon: "wand_stars",
+    icon: "top_panel_open",
     sections: &[
-        PrefSection {
-            title: "TIMING",
-            rows: GENIE_TIMING_ROWS,
-        },
-        PrefSection {
-            title: "FUNNEL",
-            rows: GENIE_SHAPE_ROWS,
-        },
+        PrefSection::list("Titlebars", TITLEBAR_MAIN_ROWS),
+        PrefSection::list("Title text", TITLEBAR_TEXT_ROWS),
+        PrefSection::collapsible("Variable font axes", TITLEBAR_AXES_ROWS),
+        PrefSection::list("Context menus", TITLEBAR_CONTEXT_MENU_ROWS),
+        PrefSection::collapsible("Minimize effect", GENIE_ALL_ROWS),
     ],
 };
 
-/// Compositor-side workspace behaviour (`kit.workspaces(...)` /
-/// `appearance.workspace_count`), applied live through the Bwliss
-/// overrides file. The previous special-workspace toggles dimmed,
-/// blurred or inset a layer KitWM has no setting for, so they never
-/// reached the compositor and are gone.
+pub static CONTEXT_MENUS_PAGE: PrefPage = PrefPage {
+    slug: "contextmenus",
+    title: "Context Menus",
+    blurb: "Right-click menus drawn with Material surfaces, type and hover pills.",
+    group: "DESKTOP",
+    icon: "menu",
+    sections: &[PrefSection::list("CONTEXT MENUS", TITLEBAR_CONTEXT_MENU_ROWS)],
+};
+
+pub static GENIE_PAGE: PrefPage = PrefPage {
+    slug: "genie",
+    title: "Genie",
+    blurb: "The funnel that carries a window into its dock icon.",
+    group: "DESKTOP",
+    icon: "wand_stars",
+    sections: &[PrefSection::list("GENIE", GENIE_ALL_ROWS)],
+};
+
 const WORKSPACE_SWITCH_ROWS: &[PrefRow] = &[
     number_row!("Workspace count", "workspaceCount", 1.0, 31.0, 1.0, "", 0),
     choice_row!(
@@ -1662,7 +1575,7 @@ const WORKSPACE_SWITCH_ROWS: &[PrefRow] = &[
         ]
     ),
     number_row!(
-        "Slide amount",
+        "Slide distance",
         "workspaceTransitionPct",
         0.0,
         100.0,
@@ -1685,51 +1598,23 @@ const WORKSPACE_SWITCH_ROWS: &[PrefRow] = &[
     ),
 ];
 
-const WORKSPACE_BAR_ROWS: &[PrefRow] = &[
-    choice_row!(
-        "Workspace style",
-        "workspacesStyle",
-        &[
-            PrefChoice {
-                value: "dots",
-                label: "Dots"
-            },
-            PrefChoice {
-                value: "numbers",
-                label: "Numbers"
-            },
-        ]
-    ),
-    number_row!("Workspaces shown", "workspacesShown", 1.0, 32.0, 1.0, "", 0),
-    toggle_row!("Per display", "workspacesByDisplay"),
-    toggle_row!("Scroll to switch", "workspacesWheel"),
-];
-
 pub static WORKSPACES_PAGE: PrefPage = PrefPage {
     slug: "workspaces",
-    title: "Special Workspaces",
-    blurb: "Your music, chat, to-do list and scratchpad, each one key away and gone again with the same key.",
+    title: "Workspaces",
+    blurb: "Workspace count and switching transitions.",
     group: "DESKTOP",
     icon: "workspaces",
-    sections: &[
-        PrefSection { title: "SWITCHING", rows: WORKSPACE_SWITCH_ROWS },
-        PrefSection { title: "BAR INDICATOR", rows: WORKSPACE_BAR_ROWS },
-    ],
+    sections: &[PrefSection::list("SWITCHING", WORKSPACE_SWITCH_ROWS)],
 };
 
-/// Lucidshot's SCREENSHOTS card (`lucidprefs/CapturePage.qml`), with
-/// Lucid's persisted keys and value sets. The folder picker and the OCR
-/// language chips have no declarative control kind yet; their keys
-/// (`shotFolder`, `shotOcrLang`) still resolve through `current_*` and
-/// clear with a page reset (see `prefs_schema`).
 const CAPTURE_BEHAVIOUR_ROWS: &[PrefRow] = &[
     choice_row!(
-        "After a capture",
+        "After a screenshot",
         "shotPreview",
         &[
             PrefChoice {
                 value: "preview",
-                label: "Card"
+                label: "Preview card"
             },
             PrefChoice {
                 value: "notify",
@@ -1742,7 +1627,7 @@ const CAPTURE_BEHAVIOUR_ROWS: &[PrefRow] = &[
         ]
     ),
     number_row!(
-        "The card stays for",
+        "Preview duration",
         "shotPreviewSeconds",
         3.0,
         20.0,
@@ -1754,121 +1639,47 @@ const CAPTURE_BEHAVIOUR_ROWS: &[PrefRow] = &[
             value: "preview"
         }
     ),
-    toggle_row!("Keep a file", "shotSaveFile"),
-    toggle_row!("Window corners", "shotRoundWindows"),
-    toggle_row!("Magnifier", "shotLoupe"),
-];
-
-const CAPTURE_RECORDING_ROWS: &[PrefRow] = &[
-    choice_row!(
-        "Count down first",
-        "recordCountdown",
-        &[
-            PrefChoice {
-                value: "0",
-                label: "Off"
-            },
-            PrefChoice {
-                value: "3",
-                label: "3 s"
-            },
-            PrefChoice {
-                value: "5",
-                label: "5 s"
-            },
-            PrefChoice {
-                value: "10",
-                label: "10 s"
-            },
-        ]
-    ),
-    choice_row!(
-        "Frame rate",
-        "recordFps",
-        &[
-            PrefChoice {
-                value: "0",
-                label: "Adaptive"
-            },
-            PrefChoice {
-                value: "30",
-                label: "30"
-            },
-            PrefChoice {
-                value: "60",
-                label: "60"
-            },
-        ]
-    ),
-    choice_row!(
-        "Encoder",
-        "recordEncoder",
-        &[
-            PrefChoice {
-                value: "auto",
-                label: "Automatic"
-            },
-            PrefChoice {
-                value: "hardware",
-                label: "Hardware"
-            },
-            PrefChoice {
-                value: "software",
-                label: "Software"
-            },
-        ]
-    ),
+    toggle_row!("Save to folder", "shotSaveFile"),
+    toggle_row!("Round window corners", "shotRoundWindows"),
+    toggle_row!("Selection magnifier", "shotLoupe"),
 ];
 
 const CAPTURE_PIN_ROWS: &[PrefRow] = &[action_row!(
-    "Pinned captures",
+    "Pinned screenshots",
     "unpinAllCaptures",
     "Unpin all"
 )];
 
 pub static CAPTURE_PAGE: PrefPage = PrefPage {
     slug: "capture",
-    title: "Screenshots and Recording",
-    blurb: "What a capture leaves behind, where it goes, and how the screen recorder works.",
+    title: "Screenshots",
+    blurb: "Screenshots and pinned captures.",
     group: "DESKTOP",
     icon: "screenshot_region",
     sections: &[
-        PrefSection {
-            title: "SCREENSHOTS",
-            rows: CAPTURE_BEHAVIOUR_ROWS,
-        },
-        PrefSection {
-            title: "RECORDING",
-            rows: CAPTURE_RECORDING_ROWS,
-        },
-        PrefSection {
-            title: "PINS",
-            rows: CAPTURE_PIN_ROWS,
-        },
+        PrefSection::list("Screenshots", CAPTURE_BEHAVIOUR_ROWS),
+        PrefSection::list("Pinned captures", CAPTURE_PIN_ROWS),
     ],
 };
 
 const KEYBINDS_ROWS: &[PrefRow] = &[toggle_row!(
-    "Super opens the launcher",
+    "Super key opens launcher",
     "keybindsSuperLauncher"
 )];
 
 pub static KEYBINDS_PAGE: PrefPage = PrefPage {
     slug: "keybinds",
     title: "Keybinds",
-    blurb: "Compositor shortcuts Bwliss owns: the tap-Super launcher binding.",
+    blurb: "Compositor shortcuts Bwliss owns.",
     group: "DESKTOP",
     icon: "keyboard",
-    sections: &[PrefSection {
-        title: "KEYBINDS",
-        rows: KEYBINDS_ROWS,
-    }],
+    sections: &[PrefSection::list("KEYBINDS", KEYBINDS_ROWS)],
 };
 
 const INPUT_KEYBOARD_ROWS: &[PrefRow] = &[
-    number_row!("Repeat rate", "inputRepeatRate", 10.0, 80.0, 1.0, " /s", 0),
+    number_row!("Key repeat speed", "inputRepeatRate", 10.0, 80.0, 1.0, " /s", 0),
     number_row!(
-        "Repeat delay",
+        "Key repeat delay",
         "inputRepeatDelay",
         200.0,
         1000.0,
@@ -1876,25 +1687,18 @@ const INPUT_KEYBOARD_ROWS: &[PrefRow] = &[
         " ms",
         0
     ),
-    toggle_row!("Num Lock on by default", "inputNumlock"),
+    toggle_row!("Num Lock at login", "inputNumlock"),
 ];
 
 const INPUT_POINTER_ROWS: &[PrefRow] = &[
-    number_row!(
-        "Pointer sensitivity",
-        "inputSensitivity",
-        -1.0,
-        1.0,
-        0.05,
-        "",
-        2
-    ),
-    toggle_row!("Natural scroll", "inputNaturalScroll"),
-    toggle_row!("Left-handed", "inputLeftHanded"),
+    number_row!("Mouse speed", "inputSensitivity", -1.0, 1.0, 0.05, "", 2),
+    number_row!("Scroll speed", "inputScrollSpeed", 0.1, 4.0, 0.1, "x", 1),
+    toggle_row!("Natural scrolling", "inputNaturalScroll"),
+    toggle_row!("Left-handed buttons", "inputLeftHanded"),
     toggle_row!("Tap to click", "inputTapToClick"),
-    toggle_row!("Disable while typing", "inputDisableWhileTyping"),
+    toggle_row!("Pause touchpad while typing", "inputDisableWhileTyping"),
     number_row!(
-        "Touchpad sensitivity",
+        "Touchpad speed",
         "inputTouchpadAccel",
         -1.0,
         1.0,
@@ -1902,7 +1706,6 @@ const INPUT_POINTER_ROWS: &[PrefRow] = &[
         "",
         2
     ),
-    number_row!("Scroll speed", "inputScrollSpeed", 0.1, 4.0, 0.1, "x", 1),
     number_row!(
         "Touchpad scroll speed",
         "inputTouchpadScroll",
@@ -1913,7 +1716,7 @@ const INPUT_POINTER_ROWS: &[PrefRow] = &[
         2
     ),
     number_row!(
-        "Edge grab width",
+        "Window edge resize zone",
         "inputResizeMargin",
         2.0,
         64.0,
@@ -1926,23 +1729,18 @@ const INPUT_POINTER_ROWS: &[PrefRow] = &[
 pub static INPUT_PAGE: PrefPage = PrefPage {
     slug: "input",
     title: "Input",
-    blurb: "Keyboard layouts and key repeat, the mouse, the touchpad and its gestures.",
+    blurb: "Shortcuts, keyboard repeat, mouse and touchpad.",
     group: "DEVICES",
     icon: "mouse",
     sections: &[
-        PrefSection {
-            title: "KEYBOARD",
-            rows: INPUT_KEYBOARD_ROWS,
-        },
-        PrefSection {
-            title: "POINTER & TOUCHPAD",
-            rows: INPUT_POINTER_ROWS,
-        },
+        PrefSection::list("Shortcuts", KEYBINDS_ROWS),
+        PrefSection::list("Keyboard", INPUT_KEYBOARD_ROWS),
+        PrefSection::list("Mouse & touchpad", INPUT_POINTER_ROWS),
     ],
 };
 
 const MONITOR_ROWS: &[PrefRow] = &[number_row!(
-    "Fractional scale",
+    "Display scale",
     "displayScale",
     0.5,
     3.0,
@@ -1954,38 +1752,32 @@ const MONITOR_ROWS: &[PrefRow] = &[number_row!(
 pub static MONITORS_PAGE: PrefPage = PrefPage {
     slug: "displays",
     title: "Displays",
-    blurb: "Every screen this machine has: resolution, scale, arrangement and refresh rate.",
+    blurb: "Connected monitors and display scaling.",
     group: "DEVICES",
     icon: "desktop_windows",
-    sections: &[PrefSection {
-        title: "LAYOUT",
-        rows: MONITOR_ROWS,
-    }],
+    sections: &[PrefSection::list("Scaling", MONITOR_ROWS)],
 };
 
 const USER_ROWS: &[PrefRow] = &[
     toggle_row!("Show full names", "usersShowFullName"),
-    toggle_row!("Account avatars", "usersAvatars"),
+    toggle_row!("Profile pictures", "usersAvatars"),
     toggle_row!("Automatic login", "usersAutoLogin"),
     toggle_row!("Guest session", "usersGuest"),
 ];
 
 pub static USERS_PAGE: PrefPage = PrefPage {
     slug: "users",
-    title: "Users and Accounts",
-    blurb: "Who may sign in to this machine, what they are called and what they are allowed to do.",
+    title: "Users & Accounts",
+    blurb: "Accounts, avatars and login options.",
     group: "ACCOUNT",
     icon: "account_circle",
-    sections: &[PrefSection {
-        title: "ACCOUNTS",
-        rows: USER_ROWS,
-    }],
+    sections: &[PrefSection::list("Login options", USER_ROWS)],
 };
 
 const AUDIO_ROWS: &[PrefRow] = &[
     number_row!("Output volume", "audioVolume", 0.0, 100.0, 1.0, " %", 0),
-    number_row!("Balance", "audioBalance", -100.0, 100.0, 5.0, "", 0),
-    toggle_row!("Show audio visualiser", "audioMeters"),
+    number_row!("Left / right balance", "audioBalance", -100.0, 100.0, 5.0, "", 0),
+    toggle_row!("Audio visualiser", "audioMeters"),
     toggle_row!("System sounds", "soundEffects"),
     choice_row!(
         "Audio server",
@@ -2006,16 +1798,16 @@ const AUDIO_ROWS: &[PrefRow] = &[
 pub static AUDIO_PAGE: PrefPage = PrefPage {
     slug: "sound",
     title: "Sound",
-    blurb: "Which speakers play and which microphone listens, what each application uses, and how loud.",
+    blurb: "Output volume, balance and system sound effects.",
     group: "DEVICES",
     icon: "volume_up",
-    sections: &[PrefSection { title: "OUTPUT & SOUND", rows: AUDIO_ROWS }],
+    sections: &[PrefSection::list("Audio", AUDIO_ROWS)],
 };
 
 const BLUETOOTH_ROWS: &[PrefRow] = &[
     toggle_row!("Bluetooth", "bluetoothEnabled"),
     toggle_row!(
-        "Discoverable",
+        "Visible to nearby devices",
         "bluetoothDiscoverable",
         PrefGate::On {
             key: "bluetoothEnabled"
@@ -2047,19 +1839,16 @@ const BLUETOOTH_ROWS: &[PrefRow] = &[
 pub static BLUETOOTH_PAGE: PrefPage = PrefPage {
     slug: "bluetooth",
     title: "Bluetooth and Devices",
-    blurb: "The radio, what it is paired with, and the phone you connect to it.",
+    blurb: "Bluetooth adapter and pairing preferences.",
     group: "DEVICES",
     icon: "bluetooth",
-    sections: &[PrefSection {
-        title: "ADAPTER",
-        rows: BLUETOOTH_ROWS,
-    }],
+    sections: &[PrefSection::list("ADAPTER", BLUETOOTH_ROWS)],
 };
 
 const NETWORK_ROWS: &[PrefRow] = &[
     toggle_row!("Wi-Fi", "networkWifi"),
-    toggle_row!("Hide Wi-Fi name", "wifiHideName"),
-    toggle_row!("Wi-Fi connection alerts", "toastOnWifi"),
+    toggle_row!("Hide network name", "wifiHideName"),
+    toggle_row!("Connection alerts", "toastOnWifi"),
     toggle_row!("Check for sign-in pages", "networkCheckConnectivity"),
     toggle_row!("Wi-Fi hotspot", "networkHotspot"),
 ];
@@ -2067,23 +1856,13 @@ const NETWORK_ROWS: &[PrefRow] = &[
 pub static NETWORK_PAGE: PrefPage = PrefPage {
     slug: "network",
     title: "Network & Phone",
-    blurb: "Wi-Fi, wired, Bluetooth, your phone and how this machine gets its address.",
+    blurb: "Wi-Fi, Bluetooth and phone sync over KDE Connect.",
     group: "DEVICES",
     icon: "wifi",
-    // Host page for the folded Bluetooth and Phone (KDE Connect) pages.
     sections: &[
-        PrefSection {
-            title: "STATUS & WI-FI",
-            rows: NETWORK_ROWS,
-        },
-        PrefSection {
-            title: "BLUETOOTH",
-            rows: BLUETOOTH_ROWS,
-        },
-        PrefSection {
-            title: "PHONE",
-            rows: KDE_ROWS,
-        },
+        PrefSection::list("Wi-Fi", NETWORK_ROWS),
+        PrefSection::list("Bluetooth", BLUETOOTH_ROWS),
+        PrefSection::list("Phone (KDE Connect)", KDE_ROWS),
     ],
 };
 
@@ -2132,19 +1911,15 @@ const KDE_ROWS: &[PrefRow] = &[
 pub static KDE_CONNECT_PAGE: PrefPage = PrefPage {
     slug: "kdeconnect",
     title: "Phone",
-    blurb:
-        "Your phone on this machine over KDE Connect: files, notifications, clipboard and a remote.",
+    blurb: "Sync files, notifications and clipboard with your phone.",
     group: "DEVICES",
     icon: "smartphone",
-    sections: &[PrefSection {
-        title: "DEVICES",
-        rows: KDE_ROWS,
-    }],
+    sections: &[PrefSection::list("DEVICES", KDE_ROWS)],
 };
 
 const POWER_ROWS: &[PrefRow] = &[
     choice_row!(
-        "Power profile",
+        "Power mode",
         "powerProfile",
         &[
             PrefChoice {
@@ -2161,57 +1936,34 @@ const POWER_ROWS: &[PrefRow] = &[
             },
         ]
     ),
-    toggle_row!("Dim screen", "powerDim"),
-    number_row!(
-        "Suspend after",
-        "powerAutoSuspendMin",
-        0.0,
-        240.0,
-        5.0,
-        " min",
-        0
-    ),
-    toggle_row!("Show percentage", "powerShowPercentage"),
+    toggle_row!("Show battery percentage", "powerShowPercentage"),
 ];
 
 pub static POWER_PAGE: PrefPage = PrefPage {
     slug: "power",
     title: "Power & Lock",
-    blurb: "Battery, performance profile, idle stages and the lock screen.",
+    blurb: "Power mode, automatic sleep and the lock screen.",
     group: "SYSTEM",
     icon: "power_settings_new",
-    // Host page for the folded Idle and Lock pages.
     sections: &[
-        PrefSection {
-            title: "POWER",
-            rows: POWER_ROWS,
-        },
-        PrefSection {
-            title: "IDLE DAEMON",
-            rows: IDLE_STAGE_ROWS,
-        },
-        PrefSection {
-            title: "IDLE STAGES",
-            rows: IDLE_TIMEOUT_ROWS,
-        },
-        PrefSection {
-            title: "LOCKSCREEN",
-            rows: LOCK_ROWS,
-        },
+        PrefSection::list("Power", POWER_ROWS),
+        PrefSection::list("Idle & sleep", IDLE_ALL_ROWS),
+        PrefSection::list("Lock screen", LOCK_ROWS),
     ],
 };
 
-const IDLE_STAGE_ROWS: &[PrefRow] = &[
-    toggle_row!("Idle daemon", "idleEnabled"),
+const IDLE_ALL_ROWS: &[PrefRow] = &[
+    toggle_row!("Automatic sleep & dimming", "idleEnabled"),
     toggle_row!(
-        "Keep this machine awake",
+        "Keep screen awake",
         "idleKeepAwake",
         PrefGate::On { key: "idleEnabled" }
     ),
-];
-
-const IDLE_TIMEOUT_ROWS: &[PrefRow] = &[
-    toggle_row!("Dim screen", "idleDim", PrefGate::On { key: "idleEnabled" }),
+    toggle_row!(
+        "Dim screen when idle",
+        "idleDim",
+        PrefGate::On { key: "idleEnabled" }
+    ),
     number_row!(
         "Dim after",
         "idleDimAfter",
@@ -2223,7 +1975,7 @@ const IDLE_TIMEOUT_ROWS: &[PrefRow] = &[
         PrefGate::On { key: "idleDim" }
     ),
     toggle_row!(
-        "Lock screen",
+        "Lock when idle",
         "idleLock",
         PrefGate::On { key: "idleEnabled" }
     ),
@@ -2255,12 +2007,12 @@ const IDLE_TIMEOUT_ROWS: &[PrefRow] = &[
         }
     ),
     toggle_row!(
-        "Suspend",
+        "Sleep automatically",
         "idleSuspend",
         PrefGate::On { key: "idleEnabled" }
     ),
     number_row!(
-        "Suspend after",
+        "Sleep after",
         "idleSuspendAfter",
         60.0,
         7200.0,
@@ -2274,27 +2026,28 @@ const IDLE_TIMEOUT_ROWS: &[PrefRow] = &[
 pub static IDLE_PAGE: PrefPage = PrefPage {
     slug: "idle",
     title: "Idle and Sleep",
-    blurb: "What happens when you walk away: dimming, locking, screen off and suspend.",
+    blurb: "Dimming, locking, screen off and sleep timers.",
     group: "SYSTEM",
     icon: "bedtime",
-    sections: &[
-        PrefSection {
-            title: "IDLE DAEMON",
-            rows: IDLE_STAGE_ROWS,
-        },
-        PrefSection {
-            title: "STAGES",
-            rows: IDLE_TIMEOUT_ROWS,
-        },
-    ],
+    sections: &[PrefSection::list("IDLE", IDLE_ALL_ROWS)],
 };
 
 const LOCK_ROWS: &[PrefRow] = &[
-    toggle_row!("Lock screen", "lockEnabled"),
+    toggle_row!("Enable lock screen", "lockEnabled"),
     toggle_row!(
-        "Show media",
+        "Blur wallpaper",
+        "lockBlur",
+        PrefGate::On { key: "lockEnabled" }
+    ),
+    toggle_row!(
+        "Show media controls",
         "lockMedia",
         PrefGate::On { key: "lockEnabled" }
+    ),
+    toggle_row!(
+        "Show album art",
+        "lockMediaArt",
+        PrefGate::On { key: "lockMedia" }
     ),
     toggle_row!(
         "Show notifications",
@@ -2302,34 +2055,27 @@ const LOCK_ROWS: &[PrefRow] = &[
         PrefGate::On { key: "lockEnabled" }
     ),
     toggle_row!(
-        "Album art",
-        "lockMediaArt",
-        PrefGate::On { key: "lockMedia" }
-    ),
-    toggle_row!(
-        "Notification previews",
+        "Show message previews",
         "lockNotificationPreviews",
         PrefGate::On {
             key: "lockNotifications"
         }
     ),
-    toggle_row!(
-        "Blur wallpaper",
-        "lockBlur",
-        PrefGate::On { key: "lockEnabled" }
-    ),
+    PrefRow {
+        title: "Grace period",
+        description: "Seconds before a password is required.",
+        control: PrefControl::Number {
+            key: "lockUnlockSeconds",
+            min: 0.0,
+            max: 3600.0,
+            step: 30.0,
+            suffix: " s",
+            decimals: 0,
+        },
+        gate: Some(PrefGate::On { key: "lockEnabled" }),
+    },
     number_row!(
-        "Unlock after",
-        "lockUnlockSeconds",
-        0.0,
-        3600.0,
-        30.0,
-        " s",
-        0,
-        PrefGate::On { key: "lockEnabled" }
-    ),
-    number_row!(
-        "Deny after",
+        "Max failed attempts",
         "lockDenyAfter",
         1.0,
         10.0,
@@ -2343,18 +2089,14 @@ const LOCK_ROWS: &[PrefRow] = &[
 pub static LOCK_PAGE: PrefPage = PrefPage {
     slug: "lock",
     title: "Lockscreen",
-    blurb: "The lock screen, what it shows and how unlocking is protected.",
+    blurb: "Lock screen privacy and unlock limits.",
     group: "SYSTEM",
     icon: "lock",
-    sections: &[PrefSection {
-        title: "LOCKSCREEN",
-        rows: LOCK_ROWS,
-    }],
+    sections: &[PrefSection::list("LOCKSCREEN", LOCK_ROWS)],
 };
 
 const DATETIME_CLOCK_ROWS: &[PrefRow] = &[
     toggle_row!("24-hour time", "clock24h"),
-    toggle_row!("Show date", "clockShowDate"),
     choice_row!(
         "Date format",
         "clockDateFormat",
@@ -2375,54 +2117,28 @@ const DATETIME_CLOCK_ROWS: &[PrefRow] = &[
                 value: "numeric",
                 label: "12/18/26"
             },
-        ],
-        PrefGate::On {
-            key: "clockShowDate"
-        }
+        ]
     ),
-    toggle_row!("Show seconds", "clockShowSeconds"),
-    toggle_row!("Weather beside the time", "clockShowWeather"),
     toggle_row!("Week starts on Monday", "weekStartMonday"),
 ];
 
 const DATETIME_LOCATION_ROWS: &[PrefRow] = &[
-    toggle_row!("Auto-detect location", "clockAutoLocation"),
-    choice_row!(
-        "Time zone",
-        "timeZone",
-        &[
-            PrefChoice {
-                value: "auto",
-                label: "Automatic"
-            },
-            PrefChoice {
-                value: "UTC",
-                label: "UTC"
-            },
-            PrefChoice {
-                value: "Europe/London",
-                label: "London"
-            },
-            PrefChoice {
-                value: "Europe/Berlin",
-                label: "Berlin"
-            },
-            PrefChoice {
-                value: "America/New_York",
-                label: "New York"
-            },
-            PrefChoice {
-                value: "Asia/Tokyo",
-                label: "Tokyo"
-            },
-        ]
-    ),
+    toggle_row!("Automatic location", "clockAutoLocation"),
+    PrefRow {
+        title: "Time zone",
+        description: "",
+        control: PrefControl::Action {
+            key: "chooseTimeZone",
+            label: "Choose time zone…",
+        },
+        gate: None,
+    },
 ];
 
 const DATETIME_TIMER_ROWS: &[PrefRow] = &[
-    number_row!("Focus length", "pomodoroFocus", 5.0, 90.0, 5.0, " min", 0),
+    number_row!("Focus session", "pomodoroFocus", 5.0, 90.0, 5.0, " min", 0),
     number_row!("Short break", "pomodoroBreak", 1.0, 30.0, 1.0, " min", 0),
-    toggle_row!("Sound when time is up", "clockTimerSound"),
+    toggle_row!("Play sound when done", "clockTimerSound"),
 ];
 
 const DATETIME_UNIT_ROWS: &[PrefRow] = &[choice_row!(
@@ -2442,58 +2158,43 @@ const DATETIME_UNIT_ROWS: &[PrefRow] = &[choice_row!(
 
 pub static DATETIME_PAGE: PrefPage = PrefPage {
     slug: "datetime",
-    title: "Date and Time",
-    blurb: "Where you are, the clock, and its timers.",
+    title: "Locale",
+    blurb: "Time format, time zone, focus timer and units.",
     group: "SYSTEM",
     icon: "schedule",
     sections: &[
-        PrefSection {
-            title: "CLOCK",
-            rows: DATETIME_CLOCK_ROWS,
-        },
-        PrefSection {
-            title: "LOCATION & TIME ZONE",
-            rows: DATETIME_LOCATION_ROWS,
-        },
-        PrefSection {
-            title: "POMODORO",
-            rows: DATETIME_TIMER_ROWS,
-        },
-        PrefSection {
-            title: "UNITS",
-            rows: DATETIME_UNIT_ROWS,
-        },
+        PrefSection::list("Clock & calendar", DATETIME_CLOCK_ROWS),
+        PrefSection::list("Location & time zone", DATETIME_LOCATION_ROWS),
+        PrefSection::list("Focus timer", DATETIME_TIMER_ROWS),
+        PrefSection::list("Units", DATETIME_UNIT_ROWS),
     ],
 };
 
 const STARTUP_ROWS: &[PrefRow] = &[
-    toggle_row!("Start apps at login", "startupEnabled"),
-    toggle_row!("Use XDG autostart", "startupXdg"),
+    toggle_row!("Open startup apps at login", "startupEnabled"),
+    toggle_row!("System autostart apps", "startupXdg"),
     toggle_row!(
-        "Run background startup apps",
+        "Allow background apps",
         "startupBackground",
         PrefGate::On { key: "startupXdg" }
     ),
-    toggle_row!("Publish environment variables", "startupShowEnv"),
+    toggle_row!("Share session variables", "startupShowEnv"),
 ];
 
 pub static STARTUP_PAGE: PrefPage = PrefPage {
     slug: "startup",
     title: "Startup",
-    blurb: "Apps opened when you log in, system autostart and environment variables.",
+    blurb: "Apps and session settings loaded at login.",
     group: "SYSTEM",
     icon: "start",
-    sections: &[PrefSection {
-        title: "APPS",
-        rows: STARTUP_ROWS,
-    }],
+    sections: &[PrefSection::list("Login apps", STARTUP_ROWS)],
 };
 
 const STORAGE_ROWS: &[PrefRow] = &[
-    toggle_row!("Warn when space runs low", "storageWarnLow"),
+    toggle_row!("Low space warning", "storageWarnLow"),
     PrefRow {
-        title: "Warn below",
-        description: "Free-space percentage that triggers the warning.",
+        title: "Warning threshold",
+        description: "Alert when free space drops below this percentage.",
         control: PrefControl::Number {
             key: "storageWarnPercent",
             min: 1.0,
@@ -2506,34 +2207,26 @@ const STORAGE_ROWS: &[PrefRow] = &[
             key: "storageWarnLow",
         }),
     },
-    toggle_row!("Empty the trash by itself", "storageAutoTrash"),
-    toggle_row!("Trim SSDs every week", "storageTrimWeekly"),
+    toggle_row!("Auto-empty trash", "storageAutoTrash"),
+    toggle_row!("Weekly SSD cleanup (TRIM)", "storageTrimWeekly"),
 ];
 
 pub static STORAGE_PAGE: PrefPage = PrefPage {
     slug: "storage",
     title: "Storage",
-    blurb: "What fills your drives, what could go, and the drives themselves.",
+    blurb: "Mounted drives and automatic disk maintenance.",
     group: "SYSTEM",
     icon: "hard_drive",
-    sections: &[PrefSection {
-        title: "HOUSEKEEPING",
-        rows: STORAGE_ROWS,
-    }],
+    sections: &[PrefSection::list("Disk maintenance", STORAGE_ROWS)],
 };
 
-/// Additional declarative pages in Lucid rail order. Folded pages
-/// (Theme, Colours, Palettes, Environment, Titlebar, ContextMenus,
-/// Genie, Workspaces, Bluetooth, Phone, Idle, Lock) are absent: their
-/// sections live on their host pages above, and their statics remain
-/// reachable through `prefs_schema`'s folded registry for per-slug
-/// reset keys.
 pub const EXTRA_PAGES: &[&PrefPage] = &[
+    &ENVIRONMENT_PAGE,
     &WIDGETS_PAGE,
     &WINDOWS_PAGE,
+    &TITLEBAR_PAGE,
     &COMPOSITOR_PAGE,
     &CAPTURE_PAGE,
-    &KEYBINDS_PAGE,
     &INPUT_PAGE,
     &MONITORS_PAGE,
     &USERS_PAGE,
