@@ -52,6 +52,12 @@ pub enum PrefControl {
         key: &'static str,
         options: &'static [PrefChoice],
     },
+    /// A compact dropdown over a static choice list (rendered like
+    /// [`PrefControl::FontChoice`]).
+    Dropdown {
+        key: &'static str,
+        options: &'static [PrefChoice],
+    },
     /// A dropdown over the font families installed on this machine. The
     /// option list is dynamic, so it cannot live in a `&'static` slice; the
     /// value is still a plain string preference (see
@@ -225,6 +231,7 @@ impl PrefControl {
         match self {
             Self::Toggle { key }
             | Self::Choice { key, .. }
+            | Self::Dropdown { key, .. }
             | Self::FontChoice { key }
             | Self::Number { key, .. }
             | Self::Action { key, .. }
@@ -262,7 +269,9 @@ impl PrefControl {
             Self::Toggle { key } => {
                 CurrentValue::Bool(current_bool_with(look, extra, key).unwrap_or(false))
             }
-            Self::Choice { key, .. } | Self::FontChoice { key } => {
+            Self::Choice { key, .. }
+            | Self::Dropdown { key, .. }
+            | Self::FontChoice { key } => {
                 CurrentValue::Choice(current_choice_with(look, extra, key).unwrap_or_default())
             }
             Self::Number { key, .. } => {
@@ -472,6 +481,7 @@ fn is_look_choice_key(key: &str) -> bool {
             | "barPanelPlacement"
             | "barOutlineMode"
             | "dockStyle"
+            | "dockIndicatorMode"
             | "dockHideMode"
             | "dockVisualiserDensity"
             | "dockVisualiserTint"
@@ -497,6 +507,7 @@ fn is_look_number_key(key: &str) -> bool {
         key,
         "glassAmount"
             | "barHeight"
+            | "windowTitleWidth"
             | "barContentScale"
             | "barTopMargin"
             | "barSideMargin"
@@ -555,7 +566,10 @@ pub fn current_bool(look: &LookConfig, key: &str) -> Option<bool> {
         "dockShowTooltips" => look.dock.show_tooltips,
         "dockShowRunning" => look.dock.show_running,
         "dockIconTiles" => look.dock.icon_tiles,
+        "iconTint" => look.dock.icon_tint_master,
         "dockIconTint" => look.dock.icon_tint,
+        "launcherIconTint" => look.dock.launcher_icon_tint,
+        "barIconTint" => look.dock.bar_icon_tint,
         "dockIconTintMono" => look.dock.icon_tint_mono,
         "dockHideLauncher" => look.dock.hide_launcher,
         "dockVisualiserEnabled" => look.dock.visualiser.enabled,
@@ -580,6 +594,7 @@ pub fn current_bool(look: &LookConfig, key: &str) -> Option<bool> {
         "showPrivacy" => look.bar.show_privacy,
         "showPower" => look.bar.show_power,
         "showWindow" => look.bar.show_window,
+        "windowFixedWidth" => look.bar.window_fixed_width,
         "showStart" => look.bar.show_start,
         "showApps" => look.bar.show_apps,
         "jellyMotion" => look.jelly_motion,
@@ -616,6 +631,7 @@ pub fn current_choice(look: &LookConfig, key: &str) -> Option<String> {
         }
         .to_owned(),
         "barOutlineMode" => look.bar.outline_mode.clone(),
+        "dockIndicatorMode" => look.dock.indicator_mode.clone(),
         "dockStyle" => look.dock.style.clone(),
         "dockVisualiserDensity" => look.dock.visualiser.density.clone(),
         "dockVisualiserTint" => look.dock.visualiser.tint.clone(),
@@ -656,6 +672,7 @@ pub fn current_number(look: &LookConfig, key: &str) -> Option<f32> {
     Some(match key {
         "glassAmount" => look.blur,
         "barHeight" => look.bar.height,
+        "windowTitleWidth" => look.bar.window_title_width,
         "barContentScale" => look.bar.content_scale,
         "barTopMargin" => look.bar.top_margin,
         "barSideMargin" => look.bar.side_margin,
@@ -820,6 +837,83 @@ pub fn font_family_index(families: &[String], value: &str) -> Option<usize> {
                 .iter()
                 .position(|family| family.eq_ignore_ascii_case(value))
         })
+}
+
+/// Installed cursor themes discovered across XDG icon directories.
+pub fn cursor_themes() -> Vec<String> {
+    let mut names = std::collections::BTreeSet::new();
+    let mut roots = vec![
+        std::path::PathBuf::from("/usr/share/icons"),
+        std::path::PathBuf::from("/usr/local/share/icons"),
+    ];
+    if let Ok(home) = std::env::var("HOME") {
+        let home = std::path::PathBuf::from(home);
+        roots.push(home.join(".icons"));
+        roots.push(home.join(".local/share/icons"));
+    }
+    for root in roots {
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.join("cursors").is_dir() {
+                if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                    if !name.is_empty() && name != "default" {
+                        names.insert(name.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    names.into_iter().collect()
+}
+
+/// Installed icon themes discovered across XDG icon directories.
+pub fn icon_themes() -> Vec<String> {
+    let mut names = std::collections::BTreeSet::new();
+    let mut roots = vec![
+        std::path::PathBuf::from("/usr/share/icons"),
+        std::path::PathBuf::from("/usr/local/share/icons"),
+    ];
+    if let Ok(home) = std::env::var("HOME") {
+        let home = std::path::PathBuf::from(home);
+        roots.push(home.join(".icons"));
+        roots.push(home.join(".local/share/icons"));
+    }
+    for root in roots {
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() || !path.join("index.theme").is_file() {
+                continue;
+            }
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                if !name.is_empty() && name != "default" && name != "locolor" {
+                    names.insert(name.to_owned());
+                }
+            }
+        }
+    }
+    names.into_iter().collect()
+}
+
+/// Static dropdown options declared for `key`, if its row uses `PrefControl::Dropdown`.
+pub fn pref_dropdown_options_for_key(key: &str) -> Option<&'static [PrefChoice]> {
+    for page in PAGES {
+        for section in page.sections {
+            for row in section.rows {
+                if let PrefControl::Dropdown { key: row_key, options } = row.control {
+                    if row_key == key {
+                        return Some(options);
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 /// The gate declared for the row controlling `key`, if that row is gated.
@@ -1185,6 +1279,29 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
+        title: "Indicator colour",
+        description: "",
+        control: PrefControl::Dropdown {
+            key: "dockIndicatorMode",
+            options: DOCK_INDICATOR_MODES,
+        },
+        gate: Some(PrefGate::On {
+            key: "dockShowIndicators",
+        }),
+    },
+    PrefRow {
+        title: "Custom indicator colour",
+        description: "",
+        control: PrefControl::Action {
+            key: "chooseIndicatorColor",
+            label: "Choose colour",
+        },
+        gate: Some(PrefGate::Is {
+            key: "dockIndicatorMode",
+            value: "custom",
+        }),
+    },
+    PrefRow {
         title: "Show app names on hover",
         description: "",
         control: PrefControl::Toggle {
@@ -1193,10 +1310,20 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
-        title: "Bounce when launching",
+        title: "Multiple windows click",
         description: "",
-        control: PrefControl::Toggle {
-            key: "launchBounce",
+        control: PrefControl::Choice {
+            key: "dockMultiClick",
+            options: &[
+                PrefChoice {
+                    value: "previews",
+                    label: "Show previews",
+                },
+                PrefChoice {
+                    value: "cycle",
+                    label: "Cycle windows",
+                },
+            ],
         },
         gate: None,
     },
@@ -1255,42 +1382,6 @@ const DOCK_BEHAVIOUR_ROWS: &[PrefRow] = &[
     },
 ];
 
-const DOCK_TINT_ROWS: &[PrefRow] = &[
-    PrefRow {
-        title: "Tint icons with accent",
-        description: "",
-        control: PrefControl::Toggle {
-            key: "dockIconTint",
-        },
-        gate: None,
-    },
-    PrefRow {
-        title: "Tint strength",
-        description: "",
-        control: PrefControl::Number {
-            key: "dockIconTintAmount",
-            min: 0.0,
-            max: 1.0,
-            step: 0.05,
-            suffix: "",
-            decimals: 2,
-        },
-        gate: Some(PrefGate::On {
-            key: "dockIconTint",
-        }),
-    },
-    PrefRow {
-        title: "Grayscale before tinting",
-        description: "",
-        control: PrefControl::Toggle {
-            key: "dockIconTintMono",
-        },
-        gate: Some(PrefGate::On {
-            key: "dockIconTint",
-        }),
-    },
-];
-
 const OUTLINE_COLOR_ROW: PrefRow = PrefRow {
     title: "Custom outline colour",
     description: "",
@@ -1308,7 +1399,6 @@ const DOCK_SECTIONS: &[PrefSection] = &[
     PrefSection::list("General", DOCK_STYLE_ROWS),
     PrefSection::list("Size & position", DOCK_SIZE_ROWS),
     PrefSection::list("Hover & behaviour", DOCK_BEHAVIOUR_ROWS),
-    PrefSection::list("Icon styling", DOCK_TINT_ROWS),
 ];
 
 pub const DOCK_PAGE: PrefPage = PrefPage {
@@ -1334,10 +1424,77 @@ const BAR_STYLE: &[PrefChoice] = &[
         label: "Full width",
     },
 ];
+const DOCK_INDICATOR_MODES: &[PrefChoice] = &[
+    PrefChoice {
+        value: "white",
+        label: "White",
+    },
+    PrefChoice {
+        value: "primary",
+        label: "Primary",
+    },
+    PrefChoice {
+        value: "secondary",
+        label: "Secondary",
+    },
+    PrefChoice {
+        value: "on_surface",
+        label: "Text",
+    },
+    PrefChoice {
+        value: "on_surface_variant",
+        label: "Muted",
+    },
+    PrefChoice {
+        value: "secondary_container",
+        label: "Secondary container",
+    },
+    PrefChoice {
+        value: "error",
+        label: "Error",
+    },
+    PrefChoice {
+        value: "custom",
+        label: "Custom",
+    },
+];
+
 const BAR_OUTLINE: &[PrefChoice] = &[
     PrefChoice {
         value: "auto",
-        label: "Palette",
+        label: "Primary",
+    },
+    PrefChoice {
+        value: "secondary",
+        label: "Secondary",
+    },
+    PrefChoice {
+        value: "tertiary",
+        label: "Tertiary",
+    },
+    PrefChoice {
+        value: "on_surface",
+        label: "Text",
+    },
+    PrefChoice {
+        value: "on_surface_variant",
+        label: "Muted",
+    },
+    PrefChoice {
+        value: "outline",
+        label: "Outline",
+    },
+    PrefChoice {
+        value: "outline_variant",
+        label: "Subtle outline",
+    },
+    PrefChoice {
+        value: "secondary_container",
+        label: "Secondary container",
+    },
+    PrefChoice {
+        value: "error",
+        label: "Error",
     },
     PrefChoice {
         value: "custom",
@@ -1458,7 +1615,7 @@ const BAR_OUTLINE_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Outline colour",
         description: "",
-        control: PrefControl::Choice {
+        control: PrefControl::Dropdown {
             key: "barOutlineMode",
             options: BAR_OUTLINE,
         },
@@ -1872,6 +2029,30 @@ const BAR_MODULE_ROWS: &[PrefRow] = &[
     },
 ];
 
+const BAR_WINDOW_ROWS: &[PrefRow] = &[
+    PrefRow {
+        title: "Static title width",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "windowFixedWidth",
+        },
+        gate: None,
+    },
+    PrefRow {
+        title: "Title width",
+        description: "",
+        control: PrefControl::Number {
+            key: "windowTitleWidth",
+            min: 80.0,
+            max: 360.0,
+            step: 10.0,
+            suffix: " dp",
+            decimals: 0,
+        },
+        gate: None,
+    },
+];
+
 const BAR_TRAY_POPUP_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "System tray",
@@ -2022,7 +2203,10 @@ pub const BAR_MODULE_PAGES: &[PrefPage] = &[
         blurb: "Bar module",
         group: "DESKTOP",
         icon: "web_asset",
-        sections: &[PrefSection::list("Visibility", BAR_MOD_VIS_WINDOW)],
+        sections: &[
+            PrefSection::list("Visibility", BAR_MOD_VIS_WINDOW),
+            PrefSection::list("Appearance & behaviour", BAR_WINDOW_ROWS),
+        ],
     },
 ];
 

@@ -9,6 +9,7 @@
 
 pub use glint::{theme, typography};
 
+pub mod keybinds;
 pub mod kit_apply;
 pub mod look;
 pub mod preferences;
@@ -101,6 +102,7 @@ pub fn set_value(key: &str, value: Value) -> Result<(), String> {
         }
         Some(
             PrefControl::Choice { .. }
+            | PrefControl::Dropdown { .. }
             | PrefControl::FontChoice { .. }
             | PrefControl::Easing { .. },
         ) => Value::String(

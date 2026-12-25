@@ -10,7 +10,9 @@ fn controls_round_trip_current_look_values() {
                     PrefControl::Toggle { key } => {
                         assert!(current_bool(&look, key).is_some(), "{key}");
                     }
-                    PrefControl::Choice { key, .. } | PrefControl::FontChoice { key } => {
+                    PrefControl::Choice { key, .. }
+                    | PrefControl::Dropdown { key, .. }
+                    | PrefControl::FontChoice { key } => {
                         assert!(current_choice(&look, key).is_some(), "{key}");
                     }
                     PrefControl::Number { key, min, max, .. } => {
@@ -240,7 +242,14 @@ fn font_family_lists_include_unknown_saved_values_and_filter() {
         .collect();
     assert_eq!(
         font_rows,
-        ["fontFamily", "envAppFont", "envDocumentFont", "envMonoFont"]
+        [
+            "fontFamily",
+            "envAppFont",
+            "envDocumentFont",
+            "envMonoFont",
+            "envIconTheme",
+            "envCursorTheme"
+        ]
     );
 }
 
@@ -367,15 +376,12 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
         ]
     );
     let section_titles: Vec<&str> = page.sections.iter().map(|s| s.title).collect();
-    assert_eq!(section_titles, ["Fonts", "App theming", "Pointer & reset"]);
+    assert_eq!(
+        section_titles,
+        ["Fonts", "App theming", "App launch", "Icons", "Cursor"]
+    );
     let machine = page.sections.last().unwrap();
-    assert!(machine.rows.iter().any(|row| matches!(
-        row.control,
-        PrefControl::Action {
-            key: "envReRead",
-            label: "Reload"
-        }
-    )));
+    assert!(machine.rows.iter().all(|row| row.control.key() != "envReRead"));
     let font_scale_pages: Vec<&str> = PAGES
         .iter()
         .filter(|page| {
@@ -824,7 +830,6 @@ fn redundant_subtitles_are_removed_from_control_rows() {
                     | "Card height"
                     | "Size falloff"
                     | "App theme"
-                    | "Reload system defaults"
                     | "Panel popups"
                     | "Outline thickness"
                     | "Styled right-click menus"

@@ -126,6 +126,10 @@ pub fn default_bool(key: &str) -> Option<bool> {
         "wifiHideName" => true,
         "toastOnBluetooth" | "toastOnWifi" => true,
         "launchBounce" => false,
+        "launchBounceTint" => true,
+        "iconTint" => true,
+        "launcherIconTint" => false,
+        "barIconTint" => false,
         "networkCheckConnectivity" => true,
         "networkHotspot" => false,
         "powerDim" => true,
@@ -137,7 +141,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
         "idleEnabled" => true,
         "idleKeepAwake" | "idleDim" | "idleLock" | "idleScreenOff" | "idleSuspend" => false,
         "lockEnabled" | "lockMedia" | "lockMediaArt" | "lockNotifications" | "lockBlur" => true,
-        "titlebarEnabled" | "titlebarDoubleClick" | "titlebarAttach" | "titlebarDimUnfocused" => {
+        "titlebarEnabled" | "titlebarDoubleClick" | "titlebarAttach" | "titlebarDimUnfocused" | "titlebarMarquee" => {
             false
         }
         "desktopIcons"
@@ -183,6 +187,8 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "colorMode" => "dark",
         "wallTransType" => "fade",
         "matugenScheme" => "scheme-tonal-spot",
+        "dockMultiClick" => "previews",
+        "envIconTheme" | "envCursorTheme" => "",
         "palettePreset" => "matugen",
         "envAppFont" => "",
         // Matches `TitlebarState`'s default family in `kit_apply.rs`, so
@@ -803,17 +809,78 @@ pub(crate) const ENV_FONT_ROWS: &[PrefRow] = &[
     font_row!("Monospace font", "envMonoFont"),
 ];
 
+pub(crate) const ENV_LAUNCH_ROWS: &[PrefRow] = &[PrefRow {
+    title: "Bounce when launching",
+    description: "",
+    control: PrefControl::Toggle {
+        key: "launchBounce",
+    },
+    gate: None,
+}];
+
+pub(crate) const ENV_ICON_ROWS: &[PrefRow] = &[
+    font_row!("Icon theme", "envIconTheme"),
+    toggle_row!("Tint icons with accent", "iconTint"),
+    PrefRow {
+        title: "Tint bouncing icon",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "launchBounceTint",
+        },
+        gate: Some(PrefGate::On {
+            key: "launchBounce",
+        }),
+    },
+    PrefRow {
+        title: "Tint dock icons",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "dockIconTint",
+        },
+        gate: Some(PrefGate::On { key: "iconTint" }),
+    },
+    PrefRow {
+        title: "Tint launcher icons",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "launcherIconTint",
+        },
+        gate: Some(PrefGate::On { key: "iconTint" }),
+    },
+    PrefRow {
+        title: "Tint bar icons",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "barIconTint",
+        },
+        gate: Some(PrefGate::On { key: "iconTint" }),
+    },
+    PrefRow {
+        title: "Tint strength",
+        description: "",
+        control: PrefControl::Number {
+            key: "dockIconTintAmount",
+            min: 0.0,
+            max: 1.0,
+            step: 0.05,
+            suffix: "",
+            decimals: 2,
+        },
+        gate: Some(PrefGate::On { key: "iconTint" }),
+    },
+    PrefRow {
+        title: "Grayscale before tinting",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "dockIconTintMono",
+        },
+        gate: Some(PrefGate::On { key: "iconTint" }),
+    },
+];
+
 pub(crate) const ENV_MACHINE_ROWS: &[PrefRow] = &[
     number_row!("Cursor size", "cursorSize", 16.0, 64.0, 4.0, " px", 0),
-    PrefRow {
-        title: "Reload system defaults",
-        description: "Clear overrides and detect fonts and themes from the system.",
-        control: PrefControl::Action {
-            key: "envReRead",
-            label: "Reload",
-        },
-        gate: None,
-    },
+    font_row!("Cursor theme", "envCursorTheme"),
 ];
 
 pub(crate) const ENV_THEME_ROWS: &[PrefRow] = &[
@@ -846,14 +913,16 @@ pub(crate) const ENV_THEME_ROWS: &[PrefRow] = &[
 
 pub static ENVIRONMENT_PAGE: PrefPage = PrefPage {
     slug: "environment",
-    title: "Fonts & Apps",
+    title: "Environment",
     blurb: "System fonts, pointer size and themes for GTK and Qt apps.",
     group: "APPEARANCE",
     icon: "format_paint",
     sections: &[
         PrefSection::list("Fonts", ENV_FONT_ROWS),
         PrefSection::list("App theming", ENV_THEME_ROWS),
-        PrefSection::list("Pointer & reset", ENV_MACHINE_ROWS),
+        PrefSection::list("App launch", ENV_LAUNCH_ROWS),
+        PrefSection::list("Icons", ENV_ICON_ROWS),
+        PrefSection::list("Cursor", ENV_MACHINE_ROWS),
     ],
 };
 
@@ -1274,6 +1343,13 @@ const TITLEBAR_MAIN_ROWS: &[PrefRow] = &[
     toggle_row!(
         "Dim unfocused titlebars",
         "titlebarDimUnfocused",
+        PrefGate::On {
+            key: "titlebarEnabled"
+        }
+    ),
+    toggle_row!(
+        "Scroll long titles (marquee)",
+        "titlebarMarquee",
         PrefGate::On {
             key: "titlebarEnabled"
         }
