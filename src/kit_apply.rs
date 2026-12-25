@@ -959,6 +959,16 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
         "compositorBlurRadius",
         kit_num("effects.blur_radius"),
     );
+    insert_opt_num(
+        extra,
+        "compositorBlurNoise",
+        kit_num("effects.blur_noise"),
+    );
+    insert_opt_bool(
+        extra,
+        "compositorBlurNoiseMono",
+        kit_bool("effects.blur_noise_mono"),
+    );
     // No close-duration seed: Lucid's store (110) is overridden by a
     // later config.py effects block on this machine (190), so seeding
     // it would silently change the live duration on the next save.
@@ -1058,6 +1068,8 @@ fn is_kit_managed_key(key: &str) -> bool {
                 | "compositorGenieEnabled"
                 | "compositorBlurPasses"
                 | "compositorBlurRadius"
+                | "compositorBlurNoise"
+                | "compositorBlurNoiseMono"
                 | "keybindsSuperLauncher"
         )
 }
@@ -1254,7 +1266,13 @@ pub fn render_overrides(
     // over the effects already configured earlier in config.py.
     let blur_passes = extra_number(extra, "compositorBlurPasses");
     let blur_radius = extra_number(extra, "compositorBlurRadius");
-    if blur_passes.is_some() || blur_radius.is_some() {
+    let blur_noise = extra_number(extra, "compositorBlurNoise");
+    let blur_noise_mono = extra_bool(extra, "compositorBlurNoiseMono");
+    if blur_passes.is_some()
+        || blur_radius.is_some()
+        || blur_noise.is_some()
+        || blur_noise_mono.is_some()
+    {
         body.push("    _eff = {}".to_owned());
         body.push("    try:".to_owned());
         body.push("        _eff = dict(kit._CONFIG.get(\"effects\") or {})".to_owned());
@@ -1274,6 +1292,18 @@ pub fn render_overrides(
             body.push(format!(
                 "    _blur[\"radius\"] = {}",
                 py_value(&Value::from(value.clamp(0.5, 64.0)))
+            ));
+        }
+        if let Some(value) = blur_noise {
+            body.push(format!(
+                "    _blur[\"noise\"] = {}",
+                py_value(&Value::from(value.clamp(0.0, 1.0)))
+            ));
+        }
+        if let Some(value) = blur_noise_mono {
+            body.push(format!(
+                "    _blur[\"noise_mono\"] = {}",
+                if value { "True" } else { "False" }
             ));
         }
         body.push("    kit.blur(**_blur)".to_owned());

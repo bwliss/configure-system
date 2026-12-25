@@ -174,7 +174,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
         | "inputLeftHanded"
         | "inputTapToClick"
         | "inputDisableWhileTyping" => false,
-        "keybindsSuperLauncher" | "compositorGenieEnabled" => true,
+        "keybindsSuperLauncher" | "compositorGenieEnabled" | "compositorBlurNoiseMono" => true,
         "wallpaperBentoPrev" => true,
         _ => return None,
     })
@@ -275,6 +275,7 @@ pub fn default_number(key: &str) -> Option<f32> {
         "workspaceTransitionMs" => 400.0,
         "compositorBlurPasses" => 3.0,
         "compositorBlurRadius" => 4.0,
+        "compositorBlurNoise" => 0.0,
         "inputScrollSpeed" => 1.0,
         "inputTouchpadAccel" => 0.0,
         "inputTouchpadScroll" => 1.0,
@@ -1270,6 +1271,8 @@ pub(crate) const COMPOSITOR_BLUR_ROWS: &[PrefRow] = &[
         " px",
         1
     ),
+    number_row!("Blur noise", "compositorBlurNoise", 0.0, 1.0, 0.02, "", 2),
+    toggle_row!("Monochromatic", "compositorBlurNoiseMono"),
 ];
 
 pub static COMPOSITOR_PAGE: PrefPage = PrefPage {

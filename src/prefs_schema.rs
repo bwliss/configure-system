@@ -2278,6 +2278,8 @@ const APPEARANCE_GLASS_ROWS: &[PrefRow] = &[
     GLASS_ROWS[0],
     extra_pages::COMPOSITOR_BLUR_ROWS[0],
     extra_pages::COMPOSITOR_BLUR_ROWS[1],
+    extra_pages::COMPOSITOR_BLUR_ROWS[2],
+    extra_pages::COMPOSITOR_BLUR_ROWS[3],
 ];
 
 const APPEARANCE_PALETTE_TUNING_ROWS: &[PrefRow] = &[

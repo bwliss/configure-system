@@ -149,7 +149,9 @@ fn extra_keys_override_and_gate_pages() {
         [
             "glassAmount",
             "compositorBlurPasses",
-            "compositorBlurRadius"
+            "compositorBlurRadius",
+            "compositorBlurNoise",
+            "compositorBlurNoiseMono",
         ]
     );
     match rows[0].control {
