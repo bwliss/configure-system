@@ -175,6 +175,10 @@ pub fn default_bool(key: &str) -> Option<bool> {
         | "inputTapToClick"
         | "inputDisableWhileTyping" => false,
         "keybindsSuperLauncher" | "compositorGenieEnabled" | "compositorBlurNoiseMono" => true,
+        "windowSmartGaps" | "windowNewIsMaster" | "windowBorderIncludeTitlebar" => true,
+        "windowBlurEnabled" | "windowBlurLayers" | "windowBlurPopups" => true,
+        "windowBlurXray" | "workspaceWraparound" | "inputCursorAccelEnabled" => false,
+        "inputGestureReverse" => true,
         "wallpaperBentoPrev" => true,
         "gpsEnabled" => false,
         _ => return None,
@@ -210,7 +214,9 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "titlebarPosition" => "top",
         "timeZone" => "auto",
         "weatherCity" => "poznan",
-        "windowLayout" => "dwindle",
+        "storageDiskMount" => "auto",
+        "windowLayout" => "grid",
+        "wallpaperFolder" => "",
         // Lucid Prefs.qml defaults for the immersive wallpaper picker
         // (Settings -> Theme -> Wallpaper picker). A saved preference wins.
         "wallpaperPickerStyle" => "strip",
@@ -282,13 +288,20 @@ pub fn default_number(key: &str) -> Option<f32> {
         "inputTouchpadAccel" => 0.0,
         "inputTouchpadScroll" => 1.0,
         "inputResizeMargin" => 8.0,
-        "windowGapsIn" => 8.0,
-        "windowGapsOut" => 12.0,
-        "windowBorderSize" => 2.0,
-        "windowRounding" => 8.0,
+        "windowGapsIn" => 12.0,
+        "windowGapsOut" => 16.0,
+        "windowBorderSize" => 1.0,
+        "windowRounding" => 20.0,
+        "windowMasterCount" => 1.0,
+        "windowMasterFactor" => 0.55,
+        "windowMaximizedPadding" => 12.0,
+        "windowActiveOpacity" => 1.0,
+        "windowInactiveOpacity" => 1.0,
+        "windowShadowBlur" => 16.0,
+        "windowShadowOpacity" => 0.35,
         "storageWarnPercent" => 10.0,
-        "genieFoldMs" => 423.0,
-        "genieUnfoldMs" => 293.0,
+        "genieFoldMs" => 420.0,
+        "genieUnfoldMs" => 340.0,
         "genieLead" => 0.58,
         "genieTrail" => 0.38,
         "genieAbsorb" => 0.60,
@@ -303,6 +316,15 @@ pub fn default_number(key: &str) -> Option<f32> {
 }
 
 pub(crate) const THEME_WALLPAPER_ROWS: &[PrefRow] = &[
+    PrefRow {
+        title: "Wallpaper folder",
+        description: "",
+        control: PrefControl::Action {
+            key: "chooseWallpaperFolder",
+            label: "Choose folder",
+        },
+        gate: None,
+    },
     toggle_row!("Live wallpapers", "liveWallpapers"),
     choice_row!(
         "Transition effect",
@@ -1179,16 +1201,16 @@ const WINDOW_BEHAVIOUR_ROWS: &[PrefRow] = &[
         "windowLayout",
         &[
             PrefChoice {
+                value: "grid",
+                label: "Grid"
+            },
+            PrefChoice {
                 value: "dwindle",
                 label: "Dwindle"
             },
             PrefChoice {
                 value: "master",
                 label: "Master"
-            },
-            PrefChoice {
-                value: "grid",
-                label: "Grid"
             },
             PrefChoice {
                 value: "scroller",
@@ -1198,11 +1220,59 @@ const WINDOW_BEHAVIOUR_ROWS: &[PrefRow] = &[
                 value: "monocle",
                 label: "Monocle"
             },
+            PrefChoice {
+                value: "deck",
+                label: "Deck"
+            },
+            PrefChoice {
+                value: "center-master",
+                label: "Center master"
+            },
+            PrefChoice {
+                value: "fair",
+                label: "Fair"
+            },
+            PrefChoice {
+                value: "floating",
+                label: "Floating"
+            },
+            PrefChoice {
+                value: "vertical",
+                label: "Vertical"
+            },
+            PrefChoice {
+                value: "vertical-grid",
+                label: "Vertical grid"
+            },
+            PrefChoice {
+                value: "vertical-scroller",
+                label: "Vertical scroller"
+            },
         ]
     ),
+    toggle_row!("Workspace wraparound", "workspaceWraparound"),
     toggle_row!("Focus follows mouse", "windowFollowMouse"),
     toggle_row!("Focus requesting app", "windowFocusOnActivate"),
     toggle_row!("Resize from window edges", "windowResizeOnBorder"),
+];
+
+const WINDOW_KITWM_ADVANCED_ROWS: &[PrefRow] = &[
+    toggle_row!("Smart gaps", "windowSmartGaps"),
+    number_row!("Master count", "windowMasterCount", 1.0, 4.0, 1.0, "", 0),
+    number_row!("Master ratio", "windowMasterFactor", 0.25, 0.85, 0.05, "", 2),
+    toggle_row!("New window as master", "windowNewIsMaster"),
+    number_row!("Maximized padding", "windowMaximizedPadding", 0.0, 48.0, 1.0, " px", 0),
+    number_row!("Active opacity", "windowActiveOpacity", 0.5, 1.0, 0.02, "", 2),
+    number_row!("Inactive opacity", "windowInactiveOpacity", 0.5, 1.0, 0.02, "", 2),
+    toggle_row!("Wrap border around titlebar", "windowBorderIncludeTitlebar"),
+    number_row!("Shadow blur", "windowShadowBlur", 0.0, 48.0, 1.0, " px", 0),
+    number_row!("Shadow opacity", "windowShadowOpacity", 0.0, 1.0, 0.02, "", 2),
+    toggle_row!("Enable backdrop blur", "windowBlurEnabled"),
+    toggle_row!("Blur shell layers", "windowBlurLayers"),
+    toggle_row!("Blur popups", "windowBlurPopups"),
+    toggle_row!("Blur xray", "windowBlurXray"),
+    toggle_row!("Pointer acceleration", "inputCursorAccelEnabled"),
+    toggle_row!("Natural touchpad gestures", "inputGestureReverse"),
 ];
 
 pub static WINDOWS_PAGE: PrefPage = PrefPage {
@@ -1216,6 +1286,7 @@ pub static WINDOWS_PAGE: PrefPage = PrefPage {
         PrefSection::list("Gaps & borders", WINDOW_GAP_ROWS),
         PrefSection::list("Effects & dimming", WINDOW_LOOK_ROWS),
         PrefSection::list("Workspaces", WORKSPACE_SWITCH_ROWS),
+        PrefSection::collapsible("KitWM compositor", WINDOW_KITWM_ADVANCED_ROWS),
         PrefSection::collapsible("Animations", WINDOW_ALL_EASING_ROWS),
     ],
 };
@@ -2324,13 +2395,51 @@ const STORAGE_ROWS: &[PrefRow] = &[
     toggle_row!("Weekly SSD cleanup (TRIM)", "storageTrimWeekly"),
 ];
 
+const STORAGE_WIDGET_ROWS: &[PrefRow] = &[PrefRow {
+    title: "Disk partition",
+    description: "",
+    control: PrefControl::Dropdown {
+        key: "storageDiskMount",
+        options: &[
+            PrefChoice {
+                value: "auto",
+                label: "Fullest (/ or /home)",
+            },
+            PrefChoice {
+                value: "/",
+                label: "/ (Root)",
+            },
+            PrefChoice {
+                value: "/home",
+                label: "/home",
+            },
+            PrefChoice {
+                value: "/var",
+                label: "/var",
+            },
+            PrefChoice {
+                value: "/tmp",
+                label: "/tmp",
+            },
+            PrefChoice {
+                value: "/boot",
+                label: "/boot",
+            },
+        ],
+    },
+    gate: None,
+}];
+
 pub static STORAGE_PAGE: PrefPage = PrefPage {
     slug: "storage",
     title: "Storage",
     blurb: "Mounted drives and automatic disk maintenance.",
     group: "SYSTEM",
     icon: "hard_drive",
-    sections: &[PrefSection::list("Disk maintenance", STORAGE_ROWS)],
+    sections: &[
+        PrefSection::list("Disk maintenance", STORAGE_ROWS),
+        PrefSection::list("Widgets", STORAGE_WIDGET_ROWS),
+    ],
 };
 
 pub const EXTRA_PAGES: &[&PrefPage] = &[

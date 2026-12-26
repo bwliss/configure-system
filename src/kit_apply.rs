@@ -715,10 +715,17 @@ pub fn load_lucid_options(home: &Path) -> (Map<String, Value>, Map<String, Value
 fn layout_to_kit(value: &str) -> Option<&'static str> {
     Some(match value {
         "dwindle" => "dwindle",
-        "master" | "horizontal" | "vertical" => "horizontal",
+        "master" | "horizontal" => "horizontal",
+        "vertical" => "vertical",
         "grid" => "grid",
+        "vertical-grid" => "vertical-grid",
         "scroller" => "scroller",
+        "vertical-scroller" => "vertical-scroller",
         "monocle" => "monocle",
+        "deck" => "deck",
+        "center-master" => "center-master",
+        "fair" => "fair",
+        "floating" => "floating",
         _ => return None,
     })
 }
@@ -726,10 +733,17 @@ fn layout_to_kit(value: &str) -> Option<&'static str> {
 fn layout_from_kit(value: &str) -> Option<&'static str> {
     Some(match value {
         "dwindle" => "dwindle",
-        "horizontal" | "vertical" | "master" => "master",
-        "grid" | "vertical-grid" => "grid",
-        "scroller" | "vertical-scroller" => "scroller",
+        "horizontal" | "master" => "master",
+        "vertical" => "vertical",
+        "grid" => "grid",
+        "vertical-grid" => "vertical-grid",
+        "scroller" => "scroller",
+        "vertical-scroller" => "vertical-scroller",
         "monocle" => "monocle",
+        "deck" => "deck",
+        "center-master" | "center" => "center-master",
+        "fair" | "vertical-fair" => "fair",
+        "floating" => "floating",
         _ => return None,
     })
 }
@@ -1071,6 +1085,23 @@ fn is_kit_managed_key(key: &str) -> bool {
                 | "windowLayout"
                 | "windowFollowMouse"
                 | "windowFocusOnActivate"
+                | "windowSmartGaps"
+                | "windowMasterCount"
+                | "windowMasterFactor"
+                | "windowNewIsMaster"
+                | "windowMaximizedPadding"
+                | "windowActiveOpacity"
+                | "windowInactiveOpacity"
+                | "windowBorderIncludeTitlebar"
+                | "windowShadowBlur"
+                | "windowShadowOpacity"
+                | "windowBlurEnabled"
+                | "windowBlurLayers"
+                | "windowBlurPopups"
+                | "windowBlurXray"
+                | "workspaceWraparound"
+                | "inputCursorAccelEnabled"
+                | "inputGestureReverse"
                 | "inputRepeatRate"
                 | "inputRepeatDelay"
                 | "inputNumlock"
@@ -1131,35 +1162,42 @@ pub fn render_overrides(
         ));
     }
 
-    // Material 3 roles for Kit's own cards and error surfaces.
-    let ui_pairs = [
-        ("surface", hex_rgb(palette.surface)),
-        ("surface_container", hex_rgb(palette.surface_container)),
-        (
-            "surface_container_high",
-            hex_rgb(palette.surface_container_high),
-        ),
-        ("on_surface", hex_rgb(palette.on_surface)),
-        ("on_surface_variant", hex_rgb(palette.on_surface_variant)),
-        ("outline", hex_rgb(palette.outline)),
-        ("primary", hex_rgb(palette.primary)),
-        ("primary_container", hex_rgb(palette.primary_container)),
-        (
-            "on_primary_container",
-            hex_rgb(palette.on_primary_container),
-        ),
-        ("error", hex_rgb(palette.error)),
-        ("error_container", hex_rgb(palette.error_container)),
-        ("on_error_container", hex_rgb(palette.on_error_container)),
-    ];
-    body.push(format!(
-        "    kit.ui({})",
-        ui_pairs
-            .iter()
-            .map(|(key, value)| format!("{key}={}", py_string(value)))
-            .collect::<Vec<_>>()
-            .join(", ")
-    ));
+    // Keep Matugen's live palette authoritative in KitWM when Matugen is active
+    // and its generated file exists; otherwise push the shell's active palette.
+    let matugen_active = extra_string(extra, "themeId") == Some("matugen")
+        && crate::matugen::kit_palette_output_path()
+            .as_deref()
+            .is_some_and(Path::is_file);
+    if !matugen_active {
+        let ui_pairs = [
+            ("surface", hex_rgb(palette.surface)),
+            ("surface_container", hex_rgb(palette.surface_container)),
+            (
+                "surface_container_high",
+                hex_rgb(palette.surface_container_high),
+            ),
+            ("on_surface", hex_rgb(palette.on_surface)),
+            ("on_surface_variant", hex_rgb(palette.on_surface_variant)),
+            ("outline", hex_rgb(palette.outline)),
+            ("primary", hex_rgb(palette.primary)),
+            ("primary_container", hex_rgb(palette.primary_container)),
+            (
+                "on_primary_container",
+                hex_rgb(palette.on_primary_container),
+            ),
+            ("error", hex_rgb(palette.error)),
+            ("error_container", hex_rgb(palette.error_container)),
+            ("on_error_container", hex_rgb(palette.on_error_container)),
+        ];
+        body.push(format!(
+            "    kit.ui({})",
+            ui_pairs
+                .iter()
+                .map(|(key, value)| format!("{key}={}", py_string(value)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
 
     let mut appearance: Vec<(String, Value)> = Vec::new();
     if let Some(value) = extra_number(extra, "windowGapsIn") {
@@ -1196,11 +1234,38 @@ pub fn render_overrides(
         let count = value.round().clamp(1.0, 31.0) as i64;
         appearance.push(("workspace_count".into(), Value::from(count)));
     }
+    if let Some(value) = extra_bool(extra, "windowSmartGaps") {
+        appearance.push(("smart_gaps".into(), Value::Bool(value)));
+    }
+    if let Some(value) = extra_number(extra, "windowMasterCount") {
+        appearance.push(("master_count".into(), Value::from(value.round().clamp(1.0, 8.0) as i64)));
+    }
+    if let Some(value) = extra_number(extra, "windowMasterFactor") {
+        appearance.push(("master_factor".into(), Value::from(value.clamp(0.1, 0.9))));
+    }
+    if let Some(value) = extra_bool(extra, "windowNewIsMaster") {
+        appearance.push(("new_is_master".into(), Value::Bool(value)));
+    }
+    if let Some(value) = extra_number(extra, "windowMaximizedPadding") {
+        appearance.push(("maximized_padding".into(), Value::from(value.round().clamp(0.0, 128.0) as i64)));
+    }
+    if let Some(value) = extra_number(extra, "windowActiveOpacity") {
+        appearance.push(("active_opacity".into(), Value::from(value.clamp(0.1, 1.0))));
+    }
+    if let Some(value) = extra_number(extra, "windowInactiveOpacity") {
+        appearance.push(("inactive_opacity".into(), Value::from(value.clamp(0.1, 1.0))));
+    }
+    if let Some(value) = extra_bool(extra, "windowBorderIncludeTitlebar") {
+        appearance.push(("border_include_titlebar".into(), Value::Bool(value)));
+    }
     if !appearance.is_empty() {
         body.push(format!("    kit.appearance({})", py_kwargs(&appearance)));
     }
 
-    if let Some(enabled) = extra_bool(extra, "windowShadow") {
+    let shadow_enabled = extra_bool(extra, "windowShadow");
+    let shadow_blur = extra_number(extra, "windowShadowBlur");
+    let shadow_opacity = extra_number(extra, "windowShadowOpacity");
+    if shadow_enabled.is_some() || shadow_blur.is_some() || shadow_opacity.is_some() {
         body.push(format!(
             "    _shadow = {{\"enabled\": True, \"blur\": 16.0, \"offset_x\": 0.0, \"offset_y\": 4.0, \"color\": [0.0, 0.0, 0.0], \"opacity\": 0.35}}"
         ));
@@ -1212,10 +1277,24 @@ pub fn render_overrides(
         body.push("        _shadow.update(_existing)".to_owned());
         body.push("    except Exception:".to_owned());
         body.push("        pass".to_owned());
-        body.push(format!(
-            "    _shadow[\"enabled\"] = {}",
-            py_value(&Value::Bool(enabled))
-        ));
+        if let Some(enabled) = shadow_enabled {
+            body.push(format!(
+                "    _shadow[\"enabled\"] = {}",
+                py_value(&Value::Bool(enabled))
+            ));
+        }
+        if let Some(blur) = shadow_blur {
+            body.push(format!(
+                "    _shadow[\"blur\"] = {}",
+                py_value(&Value::from(blur.clamp(0.0, 64.0)))
+            ));
+        }
+        if let Some(opacity) = shadow_opacity {
+            body.push(format!(
+                "    _shadow[\"opacity\"] = {}",
+                py_value(&Value::from(opacity.clamp(0.0, 1.0)))
+            ));
+        }
         body.push("    kit.shadow(**_shadow)".to_owned());
     }
 
@@ -1290,11 +1369,19 @@ pub fn render_overrides(
 
     // `kit.blur(...)` resets every blur key to its defaults, so merge
     // over the effects already configured earlier in config.py.
+    let blur_enabled = extra_bool(extra, "windowBlurEnabled");
+    let blur_layers = extra_bool(extra, "windowBlurLayers");
+    let blur_popups = extra_bool(extra, "windowBlurPopups");
+    let blur_xray = extra_bool(extra, "windowBlurXray");
     let blur_passes = extra_number(extra, "compositorBlurPasses");
     let blur_radius = extra_number(extra, "compositorBlurRadius");
     let blur_noise = extra_number(extra, "compositorBlurNoise");
     let blur_noise_mono = extra_bool(extra, "compositorBlurNoiseMono");
-    if blur_passes.is_some()
+    if blur_enabled.is_some()
+        || blur_layers.is_some()
+        || blur_popups.is_some()
+        || blur_xray.is_some()
+        || blur_passes.is_some()
         || blur_radius.is_some()
         || blur_noise.is_some()
         || blur_noise_mono.is_some()
@@ -1308,6 +1395,18 @@ pub fn render_overrides(
             "    _blur = {\"enabled\": _eff.get(\"blur_enabled\", True), \"passes\": _eff.get(\"blur_passes\", 3), \"radius\": _eff.get(\"blur_radius\", 4.0), \"xray\": _eff.get(\"blur_xray\", False), \"downsample\": _eff.get(\"blur_downsample\", True), \"layers\": _eff.get(\"blur_layers\", False), \"layer_xray\": _eff.get(\"blur_layer_xray\", False), \"popups\": _eff.get(\"blur_popups\", False), \"noise\": _eff.get(\"blur_noise\", 0.0), \"noise_mono\": _eff.get(\"blur_noise_mono\", True)}"
                 .to_owned(),
         );
+        if let Some(value) = blur_enabled {
+            body.push(format!("    _blur[\"enabled\"] = {}", if value { "True" } else { "False" }));
+        }
+        if let Some(value) = blur_layers {
+            body.push(format!("    _blur[\"layers\"] = {}", if value { "True" } else { "False" }));
+        }
+        if let Some(value) = blur_popups {
+            body.push(format!("    _blur[\"popups\"] = {}", if value { "True" } else { "False" }));
+        }
+        if let Some(value) = blur_xray {
+            body.push(format!("    _blur[\"xray\"] = {}", if value { "True" } else { "False" }));
+        }
         if let Some(value) = blur_passes {
             body.push(format!(
                 "    _blur[\"passes\"] = {}",
@@ -1358,6 +1457,9 @@ pub fn render_overrides(
         if let Some(value) = extra_easing(extra, "workspaceEasing") {
             workspaces.push(("curve".into(), value.to_kit_value()));
         }
+    }
+    if let Some(value) = extra_bool(extra, "workspaceWraparound") {
+        workspaces.push(("wraparound".into(), Value::Bool(value)));
     }
     if !workspaces.is_empty() {
         body.push(format!("    kit.workspaces({})", py_kwargs(&workspaces)));
@@ -1426,6 +1528,12 @@ pub fn render_overrides(
     }
     if let Some(value) = extra_bool(extra, "inputDisableWhileTyping") {
         input.push(("disable_while_typing".into(), Value::Bool(value)));
+    }
+    if let Some(value) = extra_bool(extra, "inputCursorAccelEnabled") {
+        input.push(("cursor_accel_enabled".into(), Value::Bool(value)));
+    }
+    if let Some(value) = extra_bool(extra, "inputGestureReverse") {
+        input.push(("gesture_reverse".into(), Value::Bool(value)));
     }
     if let Some(value) = extra_bool(extra, "windowResizeOnBorder") {
         let edges = if value {

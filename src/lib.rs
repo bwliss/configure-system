@@ -9,9 +9,12 @@
 
 pub use glint::{theme, typography};
 
+pub mod defaults;
+pub mod health;
 pub mod keybinds;
 pub mod kit_apply;
 pub mod look;
+pub mod matugen;
 pub mod preferences;
 pub mod prefs_schema;
 
