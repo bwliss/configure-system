@@ -1,38 +1,37 @@
-# Configure System
+<h1 align="center">Configure System</h1>
+<p align="center">Settings for Bwliss and KitWM.</p>
 
-Configure System is the settings model and standalone CLI/preview app for
-Bwliss. It owns the layered `LookConfig` (read-only Lucid defaults plus Bwliss
-overrides), atomic `Preferences` persistence (`$XDG_CONFIG_HOME/bwliss/
-preferences.json`), the declarative page schema (all Configure System pages),
-and a Glint-rendered page preview.
+<p align="center">
+  <a href="https://github.com/bwliss/configure-system/blob/main/Cargo.toml">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/version-v0.1.0.svg?variant=secondary&size=sm&mode=dark&logo=git">
+      <img alt="Version" src="https://shieldcn.dev/badge/version-v0.1.0.svg?variant=secondary&size=sm&mode=light&logo=git">
+    </picture>
+  </a>
+  <a href="https://github.com/bwliss/configure-system/actions/workflows/ci.yml">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/CI-GitHub%20Actions.svg?variant=secondary&size=sm&mode=dark&logo=githubactions">
+      <img alt="CI" src="https://shieldcn.dev/badge/CI-GitHub%20Actions.svg?variant=secondary&size=sm&mode=light&logo=githubactions">
+    </picture>
+  </a>
+  <a href="LICENSE">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/license-MPL--2.0.svg?variant=secondary&size=sm&mode=dark&logo=lu:scale">
+      <img alt="License" src="https://shieldcn.dev/badge/license-MPL--2.0.svg?variant=secondary&size=sm&mode=light&logo=lu:scale">
+    </picture>
+  </a>
+</p>
 
-## CLI
+Open Settings in Bwliss or run `bwlissctl settings open`. The CLI edits the same preferences file as the shell.
 
-```sh
-cargo run -- --list
-cargo run -- --show bar
-cargo run -- --get barStyle
-cargo run -- --set barStyle island
-cargo run -- --reset barStyle
-cargo run -- --render glass --out glass.png
+```bash
+configure-system --list
+configure-system --show bar
+configure-system --set barStyle island
 ```
 
-The binary edits the same preferences file as the integrated Bwliss shell
-window, so changes apply live. `--render` renders a real page snapshot with
-Glint widgets, fonts and Material 3 surfaces (hardware Vulkan required).
+Build from the [Bwliss workspace](https://github.com/bwliss/bwliss) with `cargo build --locked -p configure-system`. Rendering a page preview requires hardware Vulkan.
 
-## Library
+for inquiries, contact hello@buwryy.net
 
-The `configure_system` crate is usable directly by apps and the shell:
-`Preferences::load/save`, `LookConfig::load_with_extra`, `PAGES`,
-`page_by_slug`, `control_for_key`, `get_value`, `set_value` and `reset_value`.
-It depends only on Glint plus `serde`/`serde_json`/`fontdb`.
-
-## Build
-
-Requires sibling `libglint` (and its vendored third-party sources):
-
-```sh
-cargo test --offline
-cargo build --release
-```
+<p align="center">made with ♡ by <a href="https://github.com/buwryme">buwryme</a></p>

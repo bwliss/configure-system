@@ -15,6 +15,7 @@ const HELP: &str = "\
 configure-system — Bwliss Configure System
 
 usage:
+  configure-system --init-defaults
   configure-system --list
   configure-system --show <page>
   configure-system --get <key>
@@ -332,6 +333,9 @@ fn run() -> Result<(), String> {
             println!("configure-system {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
+        Some("--init-defaults") => configure_system::defaults::ensure_default_configs(false)
+            .map(|_| ())
+            .map_err(|error| error.to_string()),
         Some("--list") => {
             for page in configure_system::PAGES {
                 println!("{:<16} {}", page.slug, page.title);

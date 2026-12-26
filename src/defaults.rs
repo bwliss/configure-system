@@ -6,8 +6,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub const DEFAULT_PREFERENCES_JSON: &str =
-    include_str!("../../packaging/share/bwliss/preferences.json");
-pub const DEFAULT_KIT_CONFIG_PY: &str = include_str!("../../packaging/share/kit/config.py");
+    include_str!("../assets/defaults/preferences.json");
+pub const DEFAULT_KIT_CONFIG_PY: &str = include_str!("../assets/defaults/kit-config.py");
 
 pub fn xdg_config_home() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
@@ -32,6 +32,13 @@ pub fn bundled_wallpaper_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
         dirs.push(PathBuf::from(&home).join(".local/share/wallpapers/bwliss"));
+    }
+    if let Some(data_dirs) = std::env::var_os("XDG_DATA_DIRS") {
+        dirs.extend(
+            std::env::split_paths(&data_dirs)
+                .filter(|dir| dir.is_absolute())
+                .map(|dir| dir.join("wallpapers/bwliss")),
+        );
     }
     dirs.push(PathBuf::from("/usr/local/share/wallpapers/bwliss"));
     dirs.push(PathBuf::from("/usr/share/wallpapers/bwliss"));

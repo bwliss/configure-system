@@ -765,10 +765,7 @@ pub fn font_families_with_current(installed: &[String], current: &str) -> Vec<St
 }
 
 pub const TITLEBAR_BUNDLED_FAMILIES: &[&str] = &[
-    "Google Sans Flex",
-    "Plus Jakarta Sans",
-    "Roboto Flex",
-    "Google Sans Code",
+    glint::typography::MONO_FAMILY,
 ];
 
 pub fn font_families_for(key: &str, current: &str) -> Vec<String> {
