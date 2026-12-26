@@ -15,7 +15,7 @@ pub enum HealthStatus {
     Fail,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HealthFix {
     InstallDefaults,
     InstallMatugenTemplates,
@@ -252,7 +252,7 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
 
     // 5. Fonts
     let font_dir = font_dir_present();
-    let allo_ok = fc_has_family("Allo");
+    let allo_ok = fc_has_family("Allo Variable");
     let figtree_ok = fc_has_family("Figtree");
     out.push(if allo_ok && figtree_ok {
         HealthCheck {
@@ -472,42 +472,104 @@ pub fn apply_fix(fix: HealthFix) -> Result<String, String> {
     match fix {
         HealthFix::InstallDefaults => {
             let res = crate::defaults::ensure_default_configs(false).map_err(|e| e.to_string())?;
+            let prefs_path = crate::defaults::default_bwliss_prefs_path()
+                .ok_or("Could not resolve preferences.json path after install")?;
+            let prefs_raw = std::fs::read_to_string(&prefs_path)
+                .map_err(|e| format!("Failed reading preferences.json: {e}"))?;
+            serde_json::from_str::<Value>(&prefs_raw)
+                .map_err(|e| format!("preferences.json is invalid JSON: {e}"))?;
+            let kit_ok = crate::defaults::default_kit_config_path().is_some_and(|p| p.is_file());
+            if !kit_ok {
+                return Err("kit/config.py was not present after install.".into());
+            }
             Ok(match (res.wrote_prefs, res.wrote_kit_config) {
-                (true, true) => "Installed default preferences.json and kit/config.py.".into(),
-                (true, false) => "Installed default preferences.json.".into(),
-                (false, true) => "Installed default kit/config.py.".into(),
-                (false, false) => "Default configs were already present.".into(),
+                (true, true) => "Installed and verified preferences.json and kit/config.py.".into(),
+                (true, false) => "Installed and verified preferences.json.".into(),
+                (false, true) => "Installed and verified kit/config.py.".into(),
+                (false, false) => "Default configs were already present and valid.".into(),
             })
         }
         HealthFix::InstallMatugenTemplates => {
+            if crate::matugen::find_matugen_binary().is_none() {
+                return Err("matugen binary not found on PATH.".into());
+            }
             crate::matugen::install_bwliss_templates()?;
-            Ok("Installed Bwliss and KitWM Matugen templates.".into())
+            let status = crate::matugen::probe_status(&Map::new());
+            if !status.templates_ready() {
+                return Err("Templates were written, but probe still reports them incomplete.".into());
+            }
+            Ok("Installed and verified Bwliss and KitWM Matugen templates.".into())
         }
         HealthFix::RegisterPortal => {
             let bin = find_bin("bwliss-files").ok_or("bwliss-files binary not found")?;
-            let status = Command::new(bin)
+            let out = Command::new(bin)
                 .arg("--portal")
                 .stdin(Stdio::null())
-                .status()
+                .output()
                 .map_err(|e| e.to_string())?;
-            if status.success() {
-                Ok("Registered bwliss-files as the FileChooser portal.".into())
-            } else {
-                Err(format!("bwliss-files --portal exited with {status}"))
+            if !out.status.success() {
+                let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+                return Err(if stderr.is_empty() {
+                    format!("bwliss-files --portal exited with {}", out.status)
+                } else {
+                    format!("bwliss-files --portal failed: {stderr}")
+                });
             }
+            let portal_cfg = crate::defaults::xdg_config_home()
+                .map(|d| d.join("xdg-desktop-portal/portals.conf"))
+                .is_some_and(|p| std::fs::read_to_string(p).is_ok_and(|t| t.contains("bwliss")));
+            let portal_sys = Path::new("/usr/share/xdg-desktop-portal/portals/bwliss.portal").is_file()
+                || std::env::var_os("HOME").is_some_and(|h| {
+                    PathBuf::from(h)
+                        .join(".local/share/xdg-desktop-portal/portals/bwliss.portal")
+                        .is_file()
+                });
+            if !portal_cfg && !portal_sys {
+                return Err("Portal command succeeded, but no bwliss portal config was detected.".into());
+            }
+            Ok("Registered and verified bwliss-files as the FileChooser portal.".into())
         }
         HealthFix::RefreshFontCache => {
-            let dir = font_dir_present().ok_or("No Bwliss fonts directory found")?;
-            let status = Command::new("fc-cache")
-                .arg("-f")
-                .arg(dir)
+            let mut dirs = Vec::new();
+            if let Some(home) = std::env::var_os("HOME") {
+                let local_bwliss = PathBuf::from(&home).join(".local/share/fonts/bwliss");
+                if local_bwliss.is_dir() {
+                    dirs.push(local_bwliss);
+                }
+            }
+            for base in ["/usr/local/share/fonts/bwliss", "/usr/share/fonts/bwliss"] {
+                let p = PathBuf::from(base);
+                if p.is_dir() {
+                    dirs.push(p);
+                }
+            }
+            if dirs.is_empty() {
+                return Err("No Bwliss fonts directory found (run make install-fonts).".into());
+            }
+            let mut cmd = Command::new("fc-cache");
+            cmd.arg("-f");
+            for d in &dirs {
+                cmd.arg(d);
+            }
+            let out = cmd
                 .stdin(Stdio::null())
-                .status()
-                .map_err(|e| e.to_string())?;
-            if status.success() {
-                Ok("Refreshed fontconfig cache.".into())
-            } else {
-                Err(format!("fc-cache exited with {status}"))
+                .output()
+                .map_err(|e| format!("Could not run fc-cache: {e}"))?;
+            if !out.status.success() {
+                let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+                return Err(if stderr.is_empty() {
+                    format!("fc-cache exited with {}", out.status)
+                } else {
+                    format!("fc-cache failed: {stderr}")
+                });
+            }
+            let allo_ok = fc_has_family("Allo Variable");
+            let figtree_ok = fc_has_family("Figtree");
+            match (allo_ok, figtree_ok) {
+                (true, true) => Ok("Refreshed fontconfig cache (Allo Variable & Figtree verified).".into()),
+                (false, false) => Err("Font cache refreshed, but Allo Variable and Figtree are still missing.".into()),
+                (false, true) => Err("Font cache refreshed, but Allo Variable is still missing.".into()),
+                (true, false) => Err("Font cache refreshed, but Figtree is still missing.".into()),
             }
         }
     }

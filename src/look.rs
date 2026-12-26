@@ -1514,14 +1514,23 @@ impl LookConfig {
     }
 
     /// Caps the corners at the bar seam while leaving the far edge rounded.
+    /// In notched pop-up mode (`barPopupMode` + `barPopupNotched`), the
+    /// bar-facing edge hangs completely flush with square corners so every
+    /// bar module popup reads unmistakably as a notch.
     pub fn bar_panel_radii(
         &self,
         radius: f32,
         panel: (f32, f32),
         anchor: Option<(f32, f32)>,
     ) -> [f32; 4] {
-        let Some((start, end)) = anchor.filter(|_| !self.bar.popup_mode || self.bar.popup_notched)
-        else {
+        if self.bar.popup_mode && self.bar.popup_notched {
+            return if self.bar.position == "bottom" {
+                [radius, radius, 0.0, 0.0]
+            } else {
+                [0.0, 0.0, radius, radius]
+            };
+        }
+        let Some((start, end)) = anchor.filter(|_| !self.bar.popup_mode) else {
             return [radius; 4];
         };
         let left = (start - panel.0).clamp(0.0, radius);
