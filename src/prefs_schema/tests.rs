@@ -348,7 +348,7 @@ fn application_font_gate_and_gsettings_writes_follow_envtool() {
     assert_eq!(font_gsettings_write("envAppFont", &look, &empty), None);
     assert_eq!(
         font_gsettings_write("envDocumentFont", &look, &empty),
-        Some(("document-font-name", "Inter 11".to_owned()))
+        Some(("document-font-name", "Figtree 11".to_owned()))
     );
 }
 

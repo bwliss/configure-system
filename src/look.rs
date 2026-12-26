@@ -244,7 +244,7 @@ impl Default for LucidPrefs {
             context_menu_min_width: 190.0,
             bar_motion_scale: 1.35,
             font_family: "Allo Variable".to_owned(),
-            document_font: "Inter".to_owned(),
+            document_font: "Figtree".to_owned(),
             mono_font: "Geist Mono".to_owned(),
             font_scale: 1.0,
             ui_scale: 1.0,
