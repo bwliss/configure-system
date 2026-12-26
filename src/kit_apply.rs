@@ -146,6 +146,7 @@ pub struct TitlebarState {
     pub radius: i32,
     pub bottom_radius: i32,
     pub attached: bool,
+    pub position: String,
     pub square_window_top: bool,
     pub dim_unfocused: bool,
     pub border_color: String,
@@ -249,6 +250,7 @@ impl Default for TitlebarState {
             radius: 13,
             bottom_radius: 0,
             attached: true,
+            position: "top".to_owned(),
             square_window_top: true,
             dim_unfocused: false,
             border_color: "0x00000000".to_owned(),
@@ -389,6 +391,13 @@ impl TitlebarState {
                 self.square_window_top = true;
             }
         }
+        if let Some(value) = extra_string(extra, "titlebarPosition") {
+            self.position = if value.eq_ignore_ascii_case("bottom") {
+                "bottom".to_owned()
+            } else {
+                "top".to_owned()
+            };
+        }
         if let Some(value) = extra_bool(extra, "titlebarDoubleClick") {
             self.double_click_max = value;
         }
@@ -456,6 +465,14 @@ impl TitlebarState {
             ("bottom_radius".into(), Value::from(self.bottom_radius)),
             ("gap".into(), Value::from(self.gap)),
             ("attached".into(), Value::Bool(self.attached)),
+            (
+                "position".into(),
+                Value::String(if self.position.eq_ignore_ascii_case("bottom") {
+                    "bottom".to_owned()
+                } else {
+                    "top".to_owned()
+                }),
+            ),
             (
                 "square_window_top".into(),
                 Value::Bool(self.square_window_top),
@@ -756,6 +773,15 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
         insert_num(extra, "titlebarHeight", f64::from(state.tb_height));
         insert_num(extra, "titlebarRadius", f64::from(state.radius));
         insert_bool(extra, "titlebarAttach", state.attached);
+        insert_opt_str(
+            extra,
+            "titlebarPosition",
+            Some(if state.position.eq_ignore_ascii_case("bottom") {
+                "bottom"
+            } else {
+                "top"
+            }),
+        );
         insert_bool(extra, "titlebarDoubleClick", state.double_click_max);
         insert_bool(extra, "titlebarDimUnfocused", state.dim_unfocused);
         insert_opt_str(

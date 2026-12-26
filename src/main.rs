@@ -394,7 +394,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            eprintln!("configure-system: {err}");
+            atomical::log_error!("configure-system: {err}");
             ExitCode::FAILURE
         }
     }

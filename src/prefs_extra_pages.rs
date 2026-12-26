@@ -206,7 +206,7 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "recordEncoder" => "auto",
         "recordCountdown" => "3",
         "recordFps" => "0",
-        "titlebarPosition" => "attached",
+        "titlebarPosition" => "top",
         "timeZone" => "auto",
         "windowLayout" => "dwindle",
         // Lucid Prefs.qml defaults for the immersive wallpaper picker
@@ -1332,6 +1332,23 @@ const TITLEBAR_MAIN_ROWS: &[PrefRow] = &[
     toggle_row!(
         "Attach to window",
         "titlebarAttach",
+        PrefGate::On {
+            key: "titlebarEnabled"
+        }
+    ),
+    choice_row!(
+        "Position",
+        "titlebarPosition",
+        &[
+            PrefChoice {
+                value: "top",
+                label: "Top"
+            },
+            PrefChoice {
+                value: "bottom",
+                label: "Bottom"
+            },
+        ],
         PrefGate::On {
             key: "titlebarEnabled"
         }
