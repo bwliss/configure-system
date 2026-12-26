@@ -1158,11 +1158,11 @@ const TRAY_STYLE: &[PrefChoice] = &[
 const OSD_STYLE: &[PrefChoice] = &[
     PrefChoice {
         value: "island",
-        label: "Island",
+        label: "Floating pill",
     },
     PrefChoice {
         value: "notch",
-        label: "Notch",
+        label: "Top notch",
     },
 ];
 
@@ -2263,7 +2263,7 @@ const BAR_TRAY_POPUP_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
-        title: "Volume & brightness popup",
+        title: "Volume & brightness popup (OSD)",
         description: "",
         control: PrefControl::Choice {
             key: "osdStyle",
@@ -2278,6 +2278,7 @@ const BAR_EDIT_CC: &[PrefRow] = &[BAR_MOD_CC_ROWS[0]];
 const BAR_SECTIONS: &[PrefSection] = &[
     PrefSection::list("General", BAR_GENERAL_ROWS),
     PrefSection::list("Control centre", BAR_EDIT_CC),
+    PrefSection::list("Popups (OSD)", BAR_MOD_OSD_STYLE),
     PrefSection::grid("Modules", BAR_MODULE_ROWS),
     PrefSection::list("Size & spacing", BAR_LAYOUT_ROWS),
     PrefSection::collapsible("Outline", BAR_OUTLINE_ROWS),
@@ -3029,7 +3030,7 @@ fn page_keywords(slug: &str) -> &'static str {
         "appearance" => "palette background dark light matugen accent intensity strength animation motion rounding corners size scale zoom blur glass transparency opacity translucent frosted shell panels widgets low medium heavy full style scheme contrast punch surface darkness tint gallery schemes custom hue saturation logo mark",
         "general" => "wallpaper background transition video animated picker strip pills tiles bento",
         "environment" => "gtk qt cursor pointer mouse icon theme font typeface monospace document application toolkit re-read reload system defaults",
-        "bar-layout" => "control centre center quick settings edit layout sliders tiles panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
+        "bar-layout" => "osd volume brightness hud control centre center quick settings edit layout sliders tiles panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
         "bar" => "panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
         "dock" => "taskbar pinned style mode island islands notch notches split hide magnify tooltips icons magnification",
         "launcher" => "app menu start spotlight results width density search calculator",
