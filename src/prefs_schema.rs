@@ -547,6 +547,33 @@ fn is_look_number_key(key: &str) -> bool {
     )
 }
 
+pub const HEADER_BUTTON_ORDER: &[&str] = &["edit", "settings", "lock", "suspend", "power"];
+
+/// Returns whether `token` is enabled in a comma-separated `systemHeaderButtons` value.
+pub fn header_button_enabled(raw: &str, token: &str) -> bool {
+    raw.split(',').any(|part| part.trim() == token)
+}
+
+/// Toggles `token` in a comma-separated `systemHeaderButtons` value while keeping canonical order.
+pub fn toggle_header_button(raw: &str, token: &str, enabled: bool) -> String {
+    let mut items: Vec<&str> = HEADER_BUTTON_ORDER
+        .iter()
+        .copied()
+        .filter(|&name| {
+            if name == token {
+                enabled
+            } else {
+                header_button_enabled(raw, name)
+            }
+        })
+        .collect();
+    // Preserve at least the settings button so the panel stays configurable.
+    if items.is_empty() {
+        items.push("settings");
+    }
+    items.join(",")
+}
+
 pub fn current_bool(look: &LookConfig, key: &str) -> Option<bool> {
     Some(match key {
         "launcherActionHints" => look.launcher.action_hints,
@@ -609,6 +636,11 @@ pub fn current_bool(look: &LookConfig, key: &str) -> Option<bool> {
         "launcherPowerSearch" => look.launcher.power_search,
         "weekStartMonday" => look.week_start_monday,
         "systemBlockCards" => look.system_block_cards,
+        "ccHeaderEdit" => header_button_enabled(&look.system_header_buttons, "edit"),
+        "ccHeaderSettings" => header_button_enabled(&look.system_header_buttons, "settings"),
+        "ccHeaderLock" => header_button_enabled(&look.system_header_buttons, "lock"),
+        "ccHeaderSuspend" => header_button_enabled(&look.system_header_buttons, "suspend"),
+        "ccHeaderPower" => header_button_enabled(&look.system_header_buttons, "power"),
         _ => {
             if let Some(value) = extra_pages::default_bool(key) {
                 return Some(value);
@@ -2092,8 +2124,11 @@ const BAR_TRAY_POPUP_ROWS: &[PrefRow] = &[
     },
 ];
 
+const BAR_EDIT_CC: &[PrefRow] = &[BAR_MOD_CC_ROWS[0]];
+
 const BAR_SECTIONS: &[PrefSection] = &[
     PrefSection::list("General", BAR_GENERAL_ROWS),
+    PrefSection::list("Control centre", BAR_EDIT_CC),
     PrefSection::grid("Modules", BAR_MODULE_ROWS),
     PrefSection::list("Size & spacing", BAR_LAYOUT_ROWS),
     PrefSection::collapsible("Outline", BAR_OUTLINE_ROWS),
@@ -2194,6 +2229,7 @@ pub const BAR_MODULE_PAGES: &[PrefPage] = &[
         icon: "tune",
         sections: &[
             PrefSection::list("Visibility", BAR_MOD_VIS_SYSTEM),
+            PrefSection::list("Control centre", BAR_MOD_CC_ROWS),
             PrefSection::list("Popups", BAR_MOD_OSD_STYLE),
         ],
     },
@@ -2207,6 +2243,54 @@ pub const BAR_MODULE_PAGES: &[PrefPage] = &[
             PrefSection::list("Visibility", BAR_MOD_VIS_WINDOW),
             PrefSection::list("Appearance & behaviour", BAR_WINDOW_ROWS),
         ],
+    },
+];
+
+const BAR_MOD_CC_ROWS: &[PrefRow] = &[
+    PrefRow {
+        title: "Control centre layout",
+        description: "",
+        control: PrefControl::Action {
+            key: "openControlCentreStudio",
+            label: "Edit layout",
+        },
+        gate: None,
+    },
+    PrefRow {
+        title: "Edit button",
+        description: "",
+        control: PrefControl::Toggle { key: "ccHeaderEdit" },
+        gate: None,
+    },
+    PrefRow {
+        title: "Settings button",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "ccHeaderSettings",
+        },
+        gate: None,
+    },
+    PrefRow {
+        title: "Lock button",
+        description: "",
+        control: PrefControl::Toggle { key: "ccHeaderLock" },
+        gate: None,
+    },
+    PrefRow {
+        title: "Suspend button",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "ccHeaderSuspend",
+        },
+        gate: None,
+    },
+    PrefRow {
+        title: "Power button",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "ccHeaderPower",
+        },
+        gate: None,
     },
 ];
 
@@ -2796,7 +2880,7 @@ fn page_keywords(slug: &str) -> &'static str {
         "appearance" => "palette background dark light matugen accent intensity strength animation motion rounding corners size scale zoom blur glass transparency opacity translucent frosted shell panels widgets low medium heavy full style scheme contrast punch surface darkness tint gallery schemes custom hue saturation logo mark",
         "general" => "wallpaper background transition video animated picker strip pills tiles bento",
         "environment" => "gtk qt cursor pointer mouse icon theme font typeface monospace document application toolkit re-read reload system defaults",
-        "bar-layout" => "panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
+        "bar-layout" => "control centre center quick settings edit layout sliders tiles panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
         "bar" => "panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
         "dock" => "taskbar pinned style mode island islands notch notches split hide magnify tooltips icons magnification",
         "launcher" => "app menu start spotlight results width density search calculator",
