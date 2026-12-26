@@ -216,6 +216,7 @@ pub struct LucidPrefs {
 
     // OSD, Tray, Clock, Control Centre extras
     pub osd_style: String,
+    pub osd_position: String,
     pub tray_style: String,
     pub tray_hidden: String,
     pub week_start_monday: bool,
@@ -363,6 +364,7 @@ impl Default for LucidPrefs {
             dock_visualiser_rounded: true,
 
             osd_style: "island".to_owned(),
+            osd_position: "bottom_center".to_owned(),
             tray_style: "collapsed".to_owned(),
             tray_hidden: String::new(),
             week_start_monday: true,
@@ -595,6 +597,7 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
         ),
 
         osd_style: get_string(object, "osdStyle", &d.osd_style),
+        osd_position: get_string(object, "osdPosition", &d.osd_position),
         tray_style: get_string(object, "trayStyle", &d.tray_style),
         tray_hidden: get_string(object, "trayHidden", &d.tray_hidden),
         week_start_monday: get_bool(object, "weekStartMonday", d.week_start_monday),
@@ -1071,6 +1074,7 @@ pub struct LookConfig {
     pub surface_darkness: f32,
     pub surface_tint: f32,
     pub osd_style: String,
+    pub osd_position: String,
     pub power_show_percentage: bool,
     pub week_start_monday: bool,
     pub clock_world_zones: String,
@@ -1298,6 +1302,12 @@ impl LookConfig {
                 "notch".to_owned()
             } else {
                 "island".to_owned()
+            },
+            osd_position: match prefs.osd_position.as_str() {
+                "top_center" | "top_left" | "top_right" | "bottom_left" | "bottom_right" => {
+                    prefs.osd_position.clone()
+                }
+                _ => "bottom_center".to_owned(),
             },
             power_show_percentage: prefs.power_show_percentage,
             week_start_monday: prefs.week_start_monday,

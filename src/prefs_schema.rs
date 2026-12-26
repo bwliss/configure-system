@@ -487,6 +487,7 @@ fn is_look_choice_key(key: &str) -> bool {
             | "dockVisualiserTint"
             | "trayStyle"
             | "osdStyle"
+            | "osdPosition"
             | "workspacesStyle"
             | "clockStyle"
             | "clockDateFormat"
@@ -678,6 +679,7 @@ pub fn current_choice(look: &LookConfig, key: &str) -> Option<String> {
         }
         "trayStyle" => look.bar.tray_style.clone(),
         "osdStyle" => look.osd_style.clone(),
+        "osdPosition" => look.osd_position.clone(),
         "workspacesStyle" => look.bar.workspaces_style.clone(),
         "clockStyle" => look.bar.clock_style.clone(),
         "clockDateFormat" => look.bar.clock_date_format.clone(),
@@ -1163,6 +1165,33 @@ const OSD_STYLE: &[PrefChoice] = &[
     PrefChoice {
         value: "notch",
         label: "Top notch",
+    },
+];
+
+const OSD_POSITION: &[PrefChoice] = &[
+    PrefChoice {
+        value: "bottom_center",
+        label: "Bottom center",
+    },
+    PrefChoice {
+        value: "top_center",
+        label: "Top center",
+    },
+    PrefChoice {
+        value: "top_left",
+        label: "Top left",
+    },
+    PrefChoice {
+        value: "top_right",
+        label: "Top right",
+    },
+    PrefChoice {
+        value: "bottom_left",
+        label: "Bottom left",
+    },
+    PrefChoice {
+        value: "bottom_right",
+        label: "Bottom right",
     },
 ];
 
@@ -2278,7 +2307,6 @@ const BAR_EDIT_CC: &[PrefRow] = &[BAR_MOD_CC_ROWS[0]];
 const BAR_SECTIONS: &[PrefSection] = &[
     PrefSection::list("General", BAR_GENERAL_ROWS),
     PrefSection::list("Control centre", BAR_EDIT_CC),
-    PrefSection::list("Popups (OSD)", BAR_MOD_OSD_STYLE),
     PrefSection::grid("Modules", BAR_MODULE_ROWS),
     PrefSection::list("Size & spacing", BAR_LAYOUT_ROWS),
     PrefSection::collapsible("Outline", BAR_OUTLINE_ROWS),
@@ -2745,6 +2773,28 @@ pub const LAUNCHER_PAGE: PrefPage = PrefPage {
     sections: LAUNCHER_SECTIONS,
 };
 
+const OSD_PAGE_ROWS: &[PrefRow] = &[
+    BAR_TRAY_POPUP_ROWS[2],
+    PrefRow {
+        title: "Position",
+        description: "",
+        control: PrefControl::Dropdown {
+            key: "osdPosition",
+            options: OSD_POSITION,
+        },
+        gate: None,
+    },
+];
+
+pub const OSD_PAGE: PrefPage = PrefPage {
+    slug: "osd",
+    title: "OSD",
+    blurb: "On-screen popups for volume, brightness and other quick changes.",
+    group: "DESKTOP",
+    icon: "sliders",
+    sections: &[PrefSection::list("Popups", OSD_PAGE_ROWS)],
+};
+
 /// Host pages only: search, defaults and page resets iterate this list,
 /// so folded pages appear under their host's slug with all their keys.
 pub const PAGES: &[&PrefPage] = &[
@@ -2753,6 +2803,7 @@ pub const PAGES: &[&PrefPage] = &[
     &extra_pages::ENVIRONMENT_PAGE,
     &BAR_PAGE,
     &DOCK_PAGE,
+    &OSD_PAGE,
     &LAUNCHER_PAGE,
     &extra_pages::WIDGETS_PAGE,
     &extra_pages::CAPTURE_PAGE,
@@ -3030,7 +3081,8 @@ fn page_keywords(slug: &str) -> &'static str {
         "appearance" => "palette background dark light matugen accent intensity strength animation motion rounding corners size scale zoom blur glass transparency opacity translucent frosted shell panels widgets low medium heavy full style scheme contrast punch surface darkness tint gallery schemes custom hue saturation logo mark",
         "general" => "wallpaper background transition video animated picker strip pills tiles bento",
         "environment" => "gtk qt cursor pointer mouse icon theme font typeface monospace document application toolkit re-read reload system defaults",
-        "bar-layout" => "osd volume brightness hud control centre center quick settings edit layout sliders tiles panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
+        "bar-layout" => "control centre center quick settings edit layout sliders tiles panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
+        "osd" => "osd on-screen display popup popups volume brightness hud pill notch island",
         "bar" => "panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
         "dock" => "taskbar pinned style mode island islands notch notches split hide magnify tooltips icons magnification",
         "launcher" => "app menu start spotlight results width density search calculator",
