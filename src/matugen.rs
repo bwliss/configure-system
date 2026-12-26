@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Matugen integration focused strictly on installing, verifying, and running
-//! Bwliss's own Shell and KitWM templates without touching user templates.
+//! Matugen integration focused strictly on installing, verifying.
 
 use std::fs;
 use std::io;
@@ -276,9 +275,6 @@ pub fn probe_status(extra: &Map<String, Value>) -> MatugenStatus {
     }
 }
 
-/// Installs/updates only Bwliss's own Shell & KitWM template files and appends
-/// a fenced block to `~/.config/matugen/config.toml` without modifying any of
-/// the user's existing templates.
 pub fn install_bwliss_templates() -> Result<MatugenStatus, String> {
     let bwliss_tpl = bwliss_template_path().ok_or("HOME is not set")?;
     let kit_tpl = kit_template_path().ok_or("HOME is not set")?;
@@ -395,8 +391,6 @@ fn ensure_kit_imports_matugen() -> io::Result<()> {
     write_atomic(&kit_path, updated.as_bytes())
 }
 
-/// Runs matugen directly against `bwliss-colors.json` and `bwliss-kit.py` using
-/// a temporary scoped config so existing user templates cannot block Bwliss.
 pub fn generate_for_wallpaper(
     wallpaper: &Path,
     mode: &str,
@@ -477,7 +471,6 @@ pub fn generate_for_wallpaper(
     Ok(())
 }
 
-/// Extracts up to 4 source/primary hex pairs from `wallpaper` using matugen dry-run.
 pub fn extract_source_swatches(
     wallpaper: &Path,
     mode: &str,

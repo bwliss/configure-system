@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Generic default config and wallpaper installation helpers shared by
-//! first-run onboarding, Settings Health checks, and CLI tools.
+//! Generic default config and wallpaper installation helpers.
 
 use std::fs;
 use std::io;
@@ -29,7 +28,6 @@ pub fn default_kit_config_path() -> Option<PathBuf> {
     xdg_config_home().map(|dir| dir.join("kit").join("config.py"))
 }
 
-/// Candidate directories holding bundled Bwliss wallpapers, in lookup order.
 pub fn bundled_wallpaper_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
@@ -41,8 +39,6 @@ pub fn bundled_wallpaper_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Resolves the active wallpaper directory (user-configured path if set and valid,
-/// else `~/Pictures/Wallpapers`, else bundled wallpapers).
 pub fn active_wallpaper_dir(configured: &str) -> PathBuf {
     let trimmed = configured.trim();
     if !trimmed.is_empty() {
@@ -89,8 +85,6 @@ pub struct EnsureResult {
     pub kit_config_path: Option<PathBuf>,
 }
 
-/// Writes generic Bwliss preferences and KitWM config only if missing (or when
-/// `overwrite` is true). Existing user settings and colors are preserved.
 pub fn ensure_default_configs(overwrite: bool) -> io::Result<EnsureResult> {
     let mut out = EnsureResult::default();
     if let Some(prefs_path) = default_bwliss_prefs_path() {
@@ -116,7 +110,6 @@ pub fn ensure_default_configs(overwrite: bool) -> io::Result<EnsureResult> {
     Ok(out)
 }
 
-/// Lists image files in a wallpaper directory sorted alphabetically.
 pub fn list_wallpapers_in(dir: &Path) -> Vec<PathBuf> {
     let Ok(rd) = fs::read_dir(dir) else {
         return Vec::new();
@@ -139,7 +132,6 @@ pub fn list_wallpapers_in(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Lists bundled wallpapers first (M3E originals first), then user wallpapers.
 pub fn list_onboarding_wallpapers(configured_dir: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();

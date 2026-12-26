@@ -1,13 +1,6 @@
-//! Shell-side Glass level helpers shared by the Configure System UI and tests.
 // SPDX-License-Identifier: MPL-2.0
+//! Shell-side Glass level helpers shared by the Configure System.
 
-/// The four locked shell Glass levels (`label`, blur amount) in slider order.
-///
-/// Glass is shell-side only: the level sets the alpha of shell surfaces
-/// (bar, dock, panels, widgets). Application windows are never frosted from
-/// here. Every blur value — and the shell alpha derived from it — stays
-/// below 0.95, since a surface at or above 0.95 alpha stops the backdrop
-/// blur behind it.
 pub const LEVELS: [(&str, f32); 4] = [
     ("Low", 0.15),
     ("Medium", 0.40),
@@ -15,13 +8,8 @@ pub const LEVELS: [(&str, f32); 4] = [
     ("Full", 0.90),
 ];
 
-/// Surface weight from Lucid `Glass.qml`: shell alpha is
-/// `1 - blur * SURFACE_WEIGHT`.
 pub const SURFACE_WEIGHT: f32 = 0.85;
 
-/// Snap any blur amount to the nearest locked level. Non-finite input and
-/// amounts below the first level fall back to Low, so a loaded `blur` is
-/// always one of [`LEVELS`].
 pub fn snap_blur(value: f32) -> f32 {
     if !value.is_finite() {
         return LEVELS[0].1;
@@ -38,7 +26,6 @@ pub fn snap_blur(value: f32) -> f32 {
         .unwrap_or(LEVELS[0].1)
 }
 
-/// Label of the locked level nearest to `blur`.
 pub fn level_label(blur: f32) -> &'static str {
     let snapped = snap_blur(blur);
     LEVELS
@@ -48,14 +35,10 @@ pub fn level_label(blur: f32) -> &'static str {
         .unwrap_or(LEVELS[0].0)
 }
 
-/// Opacity of shell surfaces for a (snapped) blur amount.
 pub fn shell_opacity(blur: f32) -> f32 {
     1.0 - blur.clamp(0.0, 1.0) * SURFACE_WEIGHT
 }
 
-/// Legibility note for the Glass page: the compositor frosts the backdrop
-/// behind shell surfaces only; text, icons and controls are drawn opaque on
-/// top, so Glass never fades their legibility.
 pub fn legibility_summary() -> &'static str {
     "The compositor frosts the backdrop behind the bar, dock, panels and widgets; text, icons and controls are drawn opaque on top so lowering Glass never fades their legibility. Application windows are not affected."
 }
@@ -79,7 +62,7 @@ mod tests {
                 shell_opacity(blur)
             );
         }
-        // Evenly spaced so the schema slider step lands on exactly these.
+
         assert!((LEVELS[1].1 - LEVELS[0].1 - 0.25).abs() < 1e-6);
         assert!((LEVELS[2].1 - LEVELS[1].1 - 0.25).abs() < 1e-6);
         assert!((LEVELS[3].1 - LEVELS[2].1 - 0.25).abs() < 1e-6);

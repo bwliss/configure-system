@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Configure System — Bwliss's declarative preferences model.
-//!
-//! The library exposes the layered settings sources (`LookConfig`), atomic
-//! preference persistence (`Preferences`), and the full declarative page
-//! schema (`prefs_schema::PAGES`). The `configure-system` binary edits those
-//! preferences from the command line and can render a live page preview with
-//! Glint.
 
 pub use glint::{theme, typography};
 
@@ -31,14 +25,11 @@ pub use prefs_schema::{PrefControl, PrefPage, PrefRow, PrefSection, PrefSectionL
 
 use serde_json::Value;
 
-/// Finds the page whose slug matches `slug` (aliases such as `bar-layout`
-/// resolve to their canonical page too).
 pub fn page_by_slug(slug: &str) -> Option<&'static PrefPage> {
     let wanted = if slug == "bar" { "bar-layout" } else { slug };
     PAGES.iter().copied().find(|page| page.slug == wanted)
 }
 
-/// Finds the declarative control for a preference key across all pages.
 pub fn control_for_key(key: &str) -> Option<(PrefControl, &'static str)> {
     for page in PAGES {
         for section in page.sections {
@@ -52,9 +43,6 @@ pub fn control_for_key(key: &str) -> Option<(PrefControl, &'static str)> {
     None
 }
 
-/// Loads preferences with missing compositor controls seeded from the live
-/// Lucid/Kit state (titlebar.json, kitOptions/hyprOptions) so Configure System
-/// displays what is actually in force.
 pub fn load_preferences_with_live_defaults() -> Result<Preferences, String> {
     let mut prefs = Preferences::load().map_err(|err| format!("load preferences: {err}"))?;
     if let Some(home) = std::env::var_os("HOME").filter(|value| !value.is_empty()) {
@@ -66,7 +54,6 @@ pub fn load_preferences_with_live_defaults() -> Result<Preferences, String> {
     Ok(prefs)
 }
 
-/// Reads the effective value of `key` from the layered configuration.
 pub fn get_value(key: &str) -> Result<Value, String> {
     let prefs = load_preferences_with_live_defaults()?;
     let look = LookConfig::load_with_extra(&prefs.extra);
@@ -80,7 +67,6 @@ pub fn get_value(key: &str) -> Result<Value, String> {
     Ok(prefs.extra.get(key).cloned().unwrap_or(Value::Null))
 }
 
-/// Updates one preference key and atomically saves the preferences file.
 pub fn set_value(key: &str, value: Value) -> Result<(), String> {
     let mut prefs = load_preferences_with_live_defaults()?;
     let value = match control_for_key(key).map(|(control, _)| control) {
@@ -133,7 +119,6 @@ pub fn set_value(key: &str, value: Value) -> Result<(), String> {
         .map_err(|err| format!("save preferences: {err}"))
 }
 
-/// Resets one key to its shipped default and saves.
 pub fn reset_value(key: &str) -> Result<bool, String> {
     let mut prefs = load_preferences_with_live_defaults()?;
     let changed = prefs_schema::reset_preference(&mut prefs, key);

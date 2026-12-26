@@ -20,15 +20,14 @@ fn controls_round_trip_current_look_values() {
                         assert!(value >= min && value <= max, "{key}={value}");
                     }
                     PrefControl::Action { .. } => {
-                        // Momentary: no persisted current value to round-trip.
+
                     }
                     PrefControl::Easing {
                         key,
                         default_curve,
                         ..
                     } => {
-                        // The editor's seeded default must encode and
-                        // parse back to the same value.
+
                         let seeded = EasingValue::Curve(default_curve).encode();
                         assert_eq!(
                             EasingValue::parse(&seeded),
@@ -59,7 +58,7 @@ fn easing_value_encode_parse_round_trip() {
     assert_eq!(EasingValue::parse("curve:1,2,3"), None);
     assert_eq!(EasingValue::parse("bogus:1,2,3,4"), None);
     assert_eq!(EasingValue::parse("curve:a,b,c,d"), None);
-    // Kit JSON forms.
+
     assert_eq!(
         EasingValue::from_kit_value(&serde_json::json!([0.05, 0.9, 0.1, 1.12])),
         Some(curve)
@@ -133,8 +132,7 @@ fn extra_keys_override_and_gate_pages() {
         current_choice_with(&look, &extra, "themeId").as_deref(),
         Some("nord")
     );
-    // Glass is shell-side only: one locked slider row, no per-app rows.
-    // It now hosts on the merged Appearance page's GLASS section.
+
     let glass_section = PAGES
         .iter()
         .find(|page| page.slug == "appearance")
@@ -209,14 +207,13 @@ fn font_family_lists_include_unknown_saved_values_and_filter() {
         .iter()
         .map(|s| s.to_string())
         .collect();
-    // An unknown saved value is inserted in sorted order, not dropped.
+
     let with_unknown = font_families_with_current(&installed, "Fira Code");
     assert_eq!(
         with_unknown,
         ["Allo Variable", "Fira Code", "Geist", "Inter"]
     );
-    // A differently-cased spelling of an installed family keeps the
-    // installed spelling and does not duplicate the entry.
+
     assert_eq!(font_families_with_current(&installed, "geist"), installed);
     assert_eq!(font_families_with_current(&installed, "  "), installed);
     assert_eq!(
@@ -227,8 +224,7 @@ fn font_family_lists_include_unknown_saved_values_and_filter() {
     assert_eq!(font_family_index(&with_unknown, "Fira Code"), Some(1));
     assert_eq!(font_family_index(&with_unknown, "fira code"), Some(1));
     assert_eq!(font_family_index(&with_unknown, "Nope"), None);
-    // The Environment page exposes the three persisted font keys as
-    // dropdowns, and they keep resolving through current_choice.
+
     let look = LookConfig::default();
     for key in ["fontFamily", "envDocumentFont", "envMonoFont"] {
         assert!(current_choice(&look, key).is_some(), "{key}");
@@ -266,19 +262,18 @@ fn titlebar_font_list_includes_bundled_families() {
             "missing bundled {bundled}"
         );
     }
-    // The saved-but-uninstalled current value stays listed too, and
-    // the merged list stays sorted case-insensitively.
+
     assert!(families.iter().any(|family| family == "Inter"));
     let lowered: Vec<String> = families.iter().map(|f| f.to_lowercase()).collect();
     let mut sorted = lowered.clone();
     sorted.sort();
     assert_eq!(lowered, sorted);
-    // Other font rows keep the plain installed-plus-current list.
+
     assert_eq!(
         font_families_for("fontFamily", "Inter"),
         font_families_with_current(&installed_font_families(), "Inter")
     );
-    // The titlebar rows resolve through the schema defaults.
+
     let look = LookConfig::default();
     assert_eq!(
         current_choice(&look, "titlebarFont").as_deref(),
@@ -290,9 +285,7 @@ fn titlebar_font_list_includes_bundled_families() {
 
 #[test]
 fn application_font_gate_and_gsettings_writes_follow_envtool() {
-    // Lucid: Env.appFont follows the interface font while envFontSync
-    // is on (the Application font row is then disabled), and envtool
-    // writes the changed role to gsettings as "Family Size".
+
     let look = LookConfig::default();
     let mut extra = Map::new();
     let gate = pref_gate_for_key("envAppFont");
@@ -324,7 +317,7 @@ fn application_font_gate_and_gsettings_writes_follow_envtool() {
         font_gsettings_write("envMonoFont", &look, &extra),
         Some(("monospace-font-name", "Fira Code 10".to_owned()))
     );
-    // The interface font only reaches applications while synced.
+
     assert_eq!(font_gsettings_write("fontFamily", &look, &extra), None);
 
     extra.insert("envFontSync".to_owned(), Value::Bool(true));
@@ -336,14 +329,12 @@ fn application_font_gate_and_gsettings_writes_follow_envtool() {
     assert_eq!(synced.0, "font-name");
     assert!(synced.1.starts_with(&look.font_family));
 
-    // Sizes come from the persisted env*FontSize keys.
     extra.insert("envDocumentFontSize".to_owned(), Value::from(13));
     assert_eq!(
         font_gsettings_write("envDocumentFontSize", &look, &extra),
         Some(("document-font-name", "Inter 13".to_owned()))
     );
-    // Empty families write nothing, as in envtool; a role never saved
-    // in extra falls back to the look value.
+
     let empty = Map::new();
     assert_eq!(font_gsettings_write("envAppFont", &look, &empty), None);
     assert_eq!(
@@ -427,8 +418,7 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
         current_number_with(&look, &extra, "envMonoFontSize"),
         Some(10.0)
     );
-    // Adopted doc/mono sizes still resolve and display through extra
-    // even though no control edits them (see env_fonts adoption).
+
     let mut adopted = Map::new();
     adopted.insert("envDocumentFontSize".to_owned(), Value::from(12));
     adopted.insert("envMonoFontSize".to_owned(), Value::from(9));
@@ -440,16 +430,13 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
         current_number_with(&look, &adopted, "envMonoFontSize"),
         Some(9.0)
     );
-    // Lucid defaults: synced off, toolkit scopes on, not yet adopted.
+
     assert_eq!(current_bool_with(&look, &extra, "envFontSync"), Some(false));
     assert_eq!(current_bool_with(&look, &extra, "envAdopted"), Some(false));
     assert_eq!(current_bool_with(&look, &extra, "envApplyGtk"), Some(true));
     assert_eq!(current_bool_with(&look, &extra, "envApplyQt"), Some(true));
     assert_eq!(current_bool_with(&look, &extra, "envApplyHypr"), Some(true));
 
-    // Resetting the Environment page is Lucid's re-read: font keys go
-    // and envAdopted clears so the machine is adopted afresh, while
-    // unrelated preferences survive.
     let mut prefs = crate::preferences::Preferences {
         extra: [
             ("envAppFont".to_owned(), Value::String("App".to_owned())),
@@ -472,10 +459,7 @@ fn environment_page_exposes_font_sync_sizes_and_lucid_defaults() {
 
 #[test]
 fn font_choices_persist_through_extra_and_reload() {
-    // Saving a dropdown choice lands in Preferences.extra; loading the
-    // look with that extra must surface the same three values (this is
-    // the save -> reload path choose_font_family relies on), and reset
-    // clears them back to the shipped defaults.
+
     let dir = std::env::temp_dir().join(format!("bwliss-font-persist-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let prefs_path = dir.join("prefs.json");
@@ -506,8 +490,7 @@ fn font_choices_persist_through_extra_and_reload() {
         current_choice(&look, "envMonoFont").as_deref(),
         Some("Fira Code")
     );
-    // Resetting a key clears its extra override, so a reload falls
-    // back to the shipped default for that key.
+
     let mut prefs = crate::preferences::Preferences {
         extra: extra.clone(),
         ..Default::default()
@@ -572,7 +555,7 @@ fn reset_helpers_clear_page_preferences() {
         .insert("glassAmount".to_owned(), Value::from(0.4));
     assert!(reset_page_preferences(&mut prefs, "glass"));
     assert!(!prefs.extra.contains_key("glassAmount"));
-    // Legacy per-app keys are no longer glass-page keys: preserved, ignored.
+
     assert!(prefs.extra.contains_key("filesGlassOverride"));
     prefs.logo_color = crate::theme::LogoColor::Original;
     assert!(reset_page_preferences(&mut prefs, "general"));
@@ -581,9 +564,7 @@ fn reset_helpers_clear_page_preferences() {
 
 #[test]
 fn capture_page_uses_lucid_keys_values_and_defaults() {
-    // Lucid's CapturePage (`Prefs.qml`): shotPreview/Seconds,
-    // shotSaveFile, shotRoundWindows, shotLoupe, recordCountdown
-    // 0/3/5/10, recordFps 0/30/60, recordEncoder auto/hardware/software.
+
     let page = PAGES.iter().find(|page| page.slug == "capture").unwrap();
     let keys: Vec<&str> = page
         .sections
@@ -634,8 +615,7 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
     for key in ["shotSaveFile", "shotRoundWindows", "shotLoupe"] {
         assert_eq!(current_bool_with(&look, &extra, key), Some(true), "{key}");
     }
-    // The lifetime slider follows the preview choice (Lucid gates it
-    // on the card being shown).
+
     assert_eq!(
         pref_gate_for_key("shotPreviewSeconds"),
         Some(PrefGate::Is {
@@ -647,8 +627,7 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
 
 #[test]
 fn numeric_capture_choices_read_int_float_and_string_spellings() {
-    // Lucid saves integers; the pre-parity Bwliss sliders saved
-    // floats. Both must display as the same segmented choice.
+
     let look = LookConfig::default();
     for (key, saved, want) in [
         ("recordFps", Value::from(60), "60"),
@@ -710,8 +689,6 @@ fn capture_reset_clears_canonical_folder_and_legacy_keys() {
     }
     assert_eq!(prefs.extra.get("keep"), Some(&Value::from(3)));
 
-    // Single-key resets clear the canonical key and its legacy
-    // spelling together.
     let mut prefs = crate::preferences::Preferences {
         extra: [
             ("shotLoupe".to_owned(), Value::Bool(false)),
@@ -727,9 +704,7 @@ fn capture_reset_clears_canonical_folder_and_legacy_keys() {
 
 #[test]
 fn dock_page_and_key_reset_clear_persisted_hide_booleans() {
-    // The dockHideMode choice is persisted as dockAutoHide +
-    // dockDynamicHide; resetting the page (or the key) must clear
-    // the booleans, not just the synthetic choice key.
+
     let mut prefs = crate::preferences::Preferences {
         extra: [
             ("dockAutoHide".to_owned(), Value::Bool(true)),
@@ -766,8 +741,7 @@ fn dock_page_and_key_reset_clear_persisted_hide_booleans() {
 
 #[test]
 fn notifications_page_reset_clears_lucid_notif_keys_only() {
-    // Lucid's `notifKeys`: every notification preference except the
-    // seen-apps list, which a reset keeps.
+
     assert_eq!(
         keys_for_slug("notifications").len(),
         NOTIFICATION_RESET_KEYS.len()
@@ -824,7 +798,7 @@ fn redundant_subtitles_are_removed_from_control_rows() {
         for section in page.sections {
             for row in section.rows {
                 match row.title {
-                    // Only non-obvious controls carry a brief help line.
+
                     "Match wallpaper brightness"
                     | "Palette style"
                     | "Glass level"

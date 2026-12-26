@@ -1,17 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Bwliss Configure System → KitWM compositor apply path.
-//!
-//! KitWM loads `~/.config/kit/config.py` in a child interpreter and applies the
-//! accumulated settings over IPC. Lucid settings used to be rendered into
-//! `lucid_overrides.py`, imported from the middle of `config.py`. Bwliss
-//! renders its own overrides into `bwliss_overrides.py` and keeps a small
-//! import block at the very end of `config.py`, so compositor-sided settings
-//! saved in `~/.config/bwliss/preferences.json` actually reach KitWM and win
-//! over static config values (including titlebar colours derived from the
-//! current wallpaper palette).
-//!
-//! All functions are pure with respect to an explicit `home` directory so the
-//! writer can be tested against a temp dir without touching the live session.
 
 use std::fs;
 use std::io::{self, Write};
@@ -38,7 +26,6 @@ fn hex_rgb(rgb: [u8; 3]) -> String {
     format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2])
 }
 
-/// Normalise a Lucid `0xRRGGBBAA` / `#RRGGBB[AA]` colour into `#rrggbbaa`.
 pub fn normalise_colour(raw: &str, alpha: f32) -> Option<String> {
     let text = raw.trim();
     let hex = text
@@ -132,11 +119,6 @@ fn extra_easing(extra: &Map<String, Value>, key: &str) -> Option<EasingValue> {
     extra_string(extra, key).and_then(EasingValue::parse)
 }
 
-/// Lucid `TitlebarConfig` state (`~/.config/quickshell/lucidprefs/titlebar.json`).
-///
-/// Bwliss overlays its own `titlebar*` / `genie*` preference keys on top and,
-/// while `follow_theme` is on, re-derives the colour roles from the active
-/// palette exactly like Lucid's `resetColours()`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TitlebarState {
@@ -176,10 +158,9 @@ pub struct TitlebarState {
     pub font_family: String,
     pub font_size: f32,
     pub font_weight: u16,
-    /// Letter tracking (logical px) after each title glyph.
+
     pub font_letter_spacing: f32,
-    /// Optional variable-font axis requests (`wght` overrides the
-    /// weight above; unsupported axes are dropped by KitWM).
+
     pub font_axis_wght: Option<f32>,
     pub font_axis_rond: Option<f32>,
     pub font_axis_opsz: Option<f32>,
@@ -236,7 +217,7 @@ pub struct TitlebarState {
     pub close_glyph: String,
     pub min_glyph: String,
     pub max_glyph: String,
-    /// Window rules and any future fields survive a load/save round-trip.
+
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -343,7 +324,7 @@ impl Default for TitlebarState {
 }
 
 impl TitlebarState {
-    /// Applies Lucid `TitlebarConfig.resetColours()` for `palette`.
+
     pub fn apply_palette(&mut self, palette: &ThemePalette) {
         let accent = palette.primary;
         self.bg = hex_rgba(palette.surface_container, 1.0).replacen('#', "0x", 1);
@@ -364,7 +345,6 @@ impl TitlebarState {
         self.snap_color = hex_rgba(accent, 0.4).replacen('#', "0x", 1);
     }
 
-    /// Overlays Bwliss Configure System's `titlebar*` / `genie*` keys.
     pub fn overlay_extra(&mut self, extra: &Map<String, Value>) {
         if let Some(value) = extra_bool(extra, "titlebarEnabled") {
             self.enabled = value;
@@ -372,11 +352,7 @@ impl TitlebarState {
         if let Some(value) = extra_number(extra, "titlebarOpacity") {
             self.titlebar_opacity = value.clamp(0.0, 1.0) as f32;
         }
-        // `titlebarBlur` is deliberately not overlaid: KitWM's titlebar
-        // style has no blur field (the frost behind a translucent bar
-        // comes from the window patch), so the old toggle could only
-        // ever be written to disk without reaching the compositor. The
-        // Lucid `titlebar.json` field still round-trips untouched.
+
         if let Some(value) = extra_number(extra, "titlebarHeight") {
             self.tb_height = value.round().clamp(16.0, 128.0) as i32;
         }
@@ -435,10 +411,7 @@ impl TitlebarState {
         if let Some(value) = extra_number(extra, "genieUnfoldMs") {
             self.genie_unfold_ms = value.round().clamp(1.0, 60_000.0) as i32;
         }
-        // `genieStrips` is deliberately not overlaid: KitWM's genie has
-        // no strip-count setting (the funnel mesh is built at a fixed
-        // resolution), so the old slider never reached the compositor.
-        // The Lucid `titlebar.json` field still round-trips untouched.
+
         if let Some(value) = extra_number(extra, "genieLead") {
             self.genie_lead = value.clamp(0.0, 4.0) as f32;
         }
@@ -456,7 +429,6 @@ impl TitlebarState {
         }
     }
 
-    /// The `kit.titlebar(...)` keyword arguments, mirroring Lucid's `kitValues`.
     fn kit_kwargs(&self) -> String {
         let pairs: Vec<(String, Value)> = vec![
             ("enabled".into(), Value::Bool(self.enabled)),
@@ -649,7 +621,6 @@ fn read_limited(path: &Path, limit: u64) -> Option<String> {
     fs::read_to_string(path).ok()
 }
 
-/// Loads `titlebar.json`, falling back to Lucid's shipped defaults.
 pub fn load_titlebar_state(home: &Path) -> TitlebarState {
     read_limited(&titlebar_json_path(home), 1024 * 1024)
         .and_then(|text| serde_json::from_str::<TitlebarState>(&text).ok())
@@ -692,8 +663,6 @@ fn parse_option_object(raw: &Value) -> Map<String, Value> {
     }
 }
 
-/// Reads Lucid's `kitOptions` / `hyprOptions` dotted option maps from the
-/// read-only Lucid prefs file.
 pub fn load_lucid_options(home: &Path) -> (Map<String, Value>, Map<String, Value>) {
     let Some(text) = read_limited(&lucid_prefs_path(home), 1024 * 1024) else {
         return (Map::new(), Map::new());
@@ -748,8 +717,6 @@ fn layout_from_kit(value: &str) -> Option<&'static str> {
     })
 }
 
-/// Seeds missing Configure System keys from the live Lucid/Kit state so the
-/// pages show what is actually in force instead of schema defaults.
 pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
     fn insert_bool(extra: &mut Map<String, Value>, key: &str, value: bool) {
         if !extra.contains_key(key) {
@@ -869,8 +836,7 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
     insert_opt_num(extra, "windowDimAmount", kit_num("effects.dim_amount"));
     insert_opt_num(extra, "windowDimInMs", kit_num("effects.dim_in_ms"));
     insert_opt_num(extra, "windowDimOutMs", kit_num("effects.dim_out_ms"));
-    // Easing editors seed from the live Kit curves/springs so the
-    // plots show what the compositor is actually running.
+
     for (key, kit_key) in [
         ("windowDimInEasing", "effects.dim_in_curve"),
         ("windowDimOutEasing", "effects.dim_out_curve"),
@@ -965,8 +931,7 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
             .or_else(|| hypr_bool("input.touchpad.disable_while_typing")),
     );
     insert_opt_num(extra, "cursorSize", kit_num("cursor.size"));
-    // Lucid's kitOptions spelling of the titlebar family; the
-    // titlebar.json seed above wins when both are present.
+
     insert_opt_str(
         extra,
         "titlebarFont",
@@ -1009,9 +974,7 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
         "compositorBlurNoiseMono",
         kit_bool("effects.blur_noise_mono"),
     );
-    // No close-duration seed: Lucid's store (110) is overridden by a
-    // later config.py effects block on this machine (190), so seeding
-    // it would silently change the live duration on the next save.
+
     insert_opt_num(
         extra,
         "workspaceTransitionMs",
@@ -1020,8 +983,7 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
     if let Some(transition) = kit.get("workspaces.transition").and_then(Value::as_str) {
         let mut parts = transition.split_whitespace();
         if let Some(base) = parts.next() {
-            // KitWM stores the style and its percent as one string
-            // (`slidefade 20%`); Bwliss edits them as separate keys.
+
             if matches!(
                 base,
                 "slide" | "slidevert" | "slidefade" | "slidefadevert" | "fade" | "none"
@@ -1037,8 +999,7 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
             }
         }
     }
-    // Tap-Super seed: the last `bindr` SUPER line in Lucid's binds file
-    // is the release binding in force (release lookup is last-wins).
+
     if let Some(text) = read_limited(&kit_dir(home).join("lucid_binds.py"), 1024 * 1024) {
         let mut super_launcher = None;
         for line in text.lines() {
@@ -1131,9 +1092,6 @@ fn is_kit_managed_key(key: &str) -> bool {
         )
 }
 
-/// Renders `bwliss_overrides.py` from Bwliss prefs, the effective titlebar
-/// state and the active palette. Glass is shell-side only, so no per-app
-/// `window_opacity` is ever emitted here.
 pub fn render_overrides(
     extra: &Map<String, Value>,
     _look: &LookConfig,
@@ -1162,8 +1120,6 @@ pub fn render_overrides(
         ));
     }
 
-    // Keep Matugen's live palette authoritative in KitWM when Matugen is active
-    // and its generated file exists; otherwise push the shell's active palette.
     let matugen_active = extra_string(extra, "themeId") == Some("matugen")
         && crate::matugen::kit_palette_output_path()
             .as_deref()
@@ -1219,9 +1175,7 @@ pub fn render_overrides(
         let radius = value.round().clamp(0.0, 128.0) as i64;
         appearance.push(("border_radius".into(), Value::from(radius)));
     }
-    // Dimming is a black overlay (`effects.dim_amount`), emitted in
-    // the effects block below — never `inactive_opacity`, which made
-    // unfocused windows transparent instead of dimmed.
+
     if let Some(value) = extra_string(extra, "windowLayout").and_then(layout_to_kit) {
         appearance.push(("layout".into(), Value::String(value.to_owned())));
     }
@@ -1299,7 +1253,7 @@ pub fn render_overrides(
     }
 
     let mut effects: Vec<(String, Value)> = Vec::new();
-    // An explicit Compositor-page toggle wins over the titlebar tie.
+
     if let Some(enabled) = extra_bool(extra, "compositorGenieEnabled") {
         effects.push(("genie_enabled".into(), Value::Bool(enabled)));
     } else if emit_titlebar {
@@ -1317,7 +1271,7 @@ pub fn render_overrides(
             effects.push((key.into(), Value::from(0)));
         }
     }
-    // Dimming: black overlay amount + in/out timing and easings.
+
     match extra_bool(extra, "windowDimInactive") {
         Some(true) => {
             let amount = extra_number(extra, "windowDimAmount")
@@ -1347,8 +1301,7 @@ pub fn render_overrides(
         Some(false) => effects.push(("dim_amount".into(), Value::from(0.0))),
         None => {}
     }
-    // Animation easings (curve arrays or spring objects). Springs
-    // ignore the millisecond durations above; the physics settles.
+
     if extra_bool(extra, "windowAnimations") != Some(false) {
         for (key, kit_key) in [
             ("animOpenEasing", "open_curve"),
@@ -1367,8 +1320,6 @@ pub fn render_overrides(
         body.push(format!("    kit.effects({})", py_kwargs(&effects)));
     }
 
-    // `kit.blur(...)` resets every blur key to its defaults, so merge
-    // over the effects already configured earlier in config.py.
     let blur_enabled = extra_bool(extra, "windowBlurEnabled");
     let blur_layers = extra_bool(extra, "windowBlurLayers");
     let blur_popups = extra_bool(extra, "windowBlurPopups");
@@ -1586,15 +1537,9 @@ pub fn render_overrides(
         body.push(format!("    kit.input({})", py_kwargs(&input)));
     }
 
-    // The Environment page's adopted cursor theme/size reach KitWM
-    // here: `cursorSize` (its own slider) wins for size, the adopted
-    // `envCursorTheme` wins for theme, and anything unset is preserved
-    // from config.py as before.
     let cursor_size =
         extra_number(extra, "cursorSize").or_else(|| extra_number(extra, "envCursorSize"));
-    // The adopted theme is environment-probe data: with the Hyprland
-    // environment scope explicitly off it is not published to KitWM.
-    // The size above is a direct compositor setting and stays.
+
     let cursor_theme = if extra_bool(extra, "envApplyHypr") == Some(false) {
         None
     } else {
@@ -1618,16 +1563,11 @@ pub fn render_overrides(
         body.push("    kit.cursor(theme=str(_cursor.get(\"theme\", \"\")), size=int(_cursor.get(\"size\", 24)))".to_owned());
     }
 
-    // The startup loading overlay fades with per-pixel alpha into the
-    // live desktop; without this rule KitWM treats that translucent
-    // full-screen layer as glass and blurs the whole screen behind it.
     body.push(
         "    kit.layer_rule(namespace=\"bwliss-loading\", layer=\"overlay\", blur=False)"
             .to_owned(),
     );
 
-    // Tap-Super release binding, emitted last so it wins release
-    // lookup (last definition wins, like press bindings).
     if let Some(enabled) = extra_bool(extra, "keybindsSuperLauncher") {
         if enabled {
             body.push(
@@ -1686,20 +1626,19 @@ fn touch(path: &Path) {
     }
 }
 
-/// Result of one compositor apply pass.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ApplyResult {
-    /// `bwliss_overrides.py` changed on disk.
+
     pub overrides_changed: bool,
-    /// `titlebar.json` changed on disk.
+
     pub titlebar_changed: bool,
-    /// `config.py` import block changed on disk.
+
     pub config_changed: bool,
-    /// `~/.config/lucid/context-menus.conf` changed on disk.
+
     pub context_menus_changed: bool,
-    /// `~/.config/lucid/wallpaper-transition.conf` changed on disk.
+
     pub wallpaper_transition_changed: bool,
-    /// KitWM needs a config reload to pick the new files up.
+
     pub needs_reload: bool,
 }
 
@@ -1908,8 +1847,6 @@ fn wallpaper_transition_text(existing: Option<&str>, extra: &Map<String, Value>)
     Some(out)
 }
 
-/// Writes Lucid's context-menu and wallpaper-transition side files from the
-/// saved preferences (and current palette for follow-theme menus).
 pub fn apply_lucid_side_files(
     home: &Path,
     extra: &Map<String, Value>,
@@ -1940,8 +1877,6 @@ pub fn apply_lucid_side_files(
     Ok((context_changed, transition_changed))
 }
 
-/// Writes Bwliss's compositor overrides and keeps the trailing `config.py`
-/// import block in place. `palette` should already include accent punch.
 pub fn apply_compositor_preferences(
     home: &Path,
     extra: &Map<String, Value>,
@@ -2005,7 +1940,6 @@ pub fn apply_compositor_preferences(
     })
 }
 
-/// Public path helper for the shell's log lines.
 pub fn overrides_path(home: &Path) -> PathBuf {
     kit_dir(home).join(OVERRIDES_FILE)
 }
@@ -2107,8 +2041,7 @@ mod tests {
         state.overlay_extra(&extra);
         assert!(!state.enabled);
         assert_eq!(state.titlebar_opacity, 0.5);
-        // Deliberately inert (see `overlay_extra`): KitWM has no
-        // titlebar-blur or genie-strips setting to reach.
+
         assert!(!state.titlebar_blur);
         assert_eq!(state.genie_strips, 512);
         assert_eq!(state.tb_height, 35);
@@ -2121,7 +2054,7 @@ mod tests {
         assert!(state.dim_unfocused);
         assert_eq!(state.font_family, "Fira Code");
         assert!((state.font_size - 13.5).abs() < 1e-6);
-        // The chosen family and size reach the rendered Kit call.
+
         let rendered = render_overrides(
             &extra,
             &LookConfig::default(),
@@ -2189,7 +2122,7 @@ mod tests {
         assert!(rendered.contains("gap_outer_vertical=18"));
         assert!(rendered.contains("border_width=2"));
         assert!(rendered.contains("border_radius=14"));
-        // Dimming is a black overlay now, never window transparency.
+
         assert!(!rendered.contains("inactive_opacity"));
         assert!(rendered.contains("dim_amount=0.55"), "{rendered}");
         assert!(rendered.contains("dim_in_ms=180"), "{rendered}");
@@ -2198,14 +2131,13 @@ mod tests {
             rendered.contains("\"stiffness\": 190.0"),
             "dim-in spring must reach kit.effects: {rendered}"
         );
-        // windowAnimations=false withholds the animation easings
-        // (and the workspace curve) along with the durations.
+
         assert!(!rendered.contains("open_curve"), "{rendered}");
         assert!(!rendered.contains("1.12"), "{rendered}");
         assert!(rendered.contains("layout=\"dwindle\""));
         assert!(rendered.contains("_shadow[\"enabled\"] = False"));
         assert!(rendered.contains("kit.shadow(**_shadow)"));
-        // Glass is shell-side only: legacy per-app keys never emit window_opacity.
+
         assert!(!rendered.contains("window_opacity"));
         assert!(rendered.contains("open_ms=0"));
         assert!(rendered.contains("close_ms=0"));
@@ -2233,10 +2165,10 @@ mod tests {
         assert!(rendered.contains("_blur[\"passes\"] = 5"));
         assert!(rendered.contains("_blur[\"radius\"] = 2.5"));
         assert!(rendered.contains("kit.blur(**_blur)"));
-        // windowAnimations=false zeroes every duration, close included.
+
         assert_eq!(rendered.matches("close_ms=").count(), 1);
         assert!(rendered.contains("kit.bindr('SUPER', 'Super_L', '__lucid_disabled')"));
-        // envApplyHypr=false withholds the adopted cursor theme only.
+
         let mut scoped = extra.clone();
         scoped.insert("envApplyHypr".into(), Value::Bool(false));
         let scoped_rendered = render_overrides(&scoped, &look, &state, &sample_palette(), false);
@@ -2270,7 +2202,7 @@ mod tests {
             rendered.contains("\"stiffness\": 120.0"),
             "workspace spring must reach kit.workspaces: {rendered}"
         );
-        // No stored amount: the toggle falls back to a 0.4 veil.
+
         assert!(rendered.contains("dim_amount=0.4"), "{rendered}");
         assert!(!rendered.contains("inactive_opacity"), "{rendered}");
     }
@@ -2366,11 +2298,11 @@ mod tests {
         );
         assert_eq!(extra.get("workspaceTransitionPct"), Some(&Value::from(5.0)));
         assert_eq!(extra.get("keybindsSuperLauncher"), Some(&Value::Bool(true)));
-        // Removed dead controls are no longer seeded.
+
         assert!(!extra.contains_key("titlebarBlur"));
         assert!(!extra.contains_key("genieStrips"));
         assert!(!extra.contains_key("windowSnap"));
-        // Existing explicit Bwliss values are never overwritten.
+
         extra.insert("windowGapsIn".into(), Value::from(20.0));
         seed_live_defaults(&home.0, &mut extra);
         assert_eq!(extra.get("windowGapsIn"), Some(&Value::from(20.0)));
@@ -2403,12 +2335,12 @@ mod tests {
         let config = fs::read_to_string(&config_path).unwrap();
         assert!(config.contains("kit.appearance(border_radius=18)"));
         assert!(config.trim_end().ends_with(CONFIG_BLOCK_END));
-        // Second pass with the same inputs is a no-op and does not reload.
+
         let again = apply_compositor_preferences(&home.0, &extra, &look, &palette, false).unwrap();
         assert!(!again.needs_reload);
         assert!(!again.overrides_changed);
         assert!(!again.config_changed);
-        // A palette change re-renders titlebar colours and updates titlebar.json.
+
         let mut palette2 = palette;
         palette2.surface_container = [0x11, 0x22, 0x33];
         let changed =
@@ -2447,8 +2379,7 @@ mod tests {
             fs::read_to_string(home.0.join(".config/lucid/wallpaper-transition.conf")).unwrap();
         assert!(transition_text.contains("TYPE=wipe\n"));
         assert!(transition_text.contains("DURATION=1.5\n"));
-        // Palette change rewrites follow-theme menu colours without touching
-        // unrelated keys.
+
         let mut palette2 = palette;
         palette2.surface_container_high = [0x10, 0x20, 0x30];
         let mut extra2 = extra.clone();
@@ -2524,7 +2455,7 @@ mod tests {
         assert_eq!(doc["appearance"]["border_width"], json!(2));
         assert_eq!(doc["appearance"]["layout"], json!("dwindle"));
         assert_eq!(doc["appearance"]["shadow"]["enabled"], json!(false));
-        // No per-app Glass emission; config.py's own ghostty entry survives.
+
         assert!(doc["appearance"]["window_opacity"].get("firefox").is_none());
         assert_eq!(
             doc["appearance"]["window_opacity"]["com.mitchellh.ghostty"],
@@ -2543,7 +2474,7 @@ mod tests {
         assert_eq!(doc["appearance"]["workspace_count"], json!(14));
         assert_eq!(doc["workspaces"]["transition"], json!("slidefade 20%"));
         assert_eq!(doc["workspaces"]["duration"], json!(230));
-        // Blur merge: Bwliss passes/radius win, config.py layers/popups survive.
+
         assert_eq!(doc["effects"]["blur_passes"], json!(5));
         assert_eq!(doc["effects"]["blur_radius"], json!(2.5));
         assert_eq!(doc["effects"]["blur_layers"], json!(true));

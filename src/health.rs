@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Doctor health checks shared between the onboarding screen and the Health tab
-//! in Settings. Checks binaries, shared libraries, fonts, icons, portals,
-//! compositor IPC, Vulkan, default configs, wallpapers, and Matugen templates.
+//! Doctor health checks shared between the onboarding screen and.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -123,7 +121,6 @@ fn fc_has_family(family: &str) -> bool {
 pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
     let mut out = Vec::new();
 
-    // 1. Core binaries
     let missing_bins: Vec<&str> = ["bwliss-shell", "bwlissctl", "bwliss-files", "configure-system", "bwliss-screenshot"]
         .into_iter()
         .filter(|name| find_bin(name).is_none())
@@ -148,7 +145,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    // 2. Shared libraries
     let missing_libs: Vec<&str> = ["libglint.so", "libatomical.so", "libsystematics.so"]
         .into_iter()
         .filter(|name| find_lib(name).is_none())
@@ -173,7 +169,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    // 3. KitWM & IPC
     let kit_bin = find_bin("kitwm");
     let talkit_bin = find_bin("talkit");
     let kit_sig = std::env::var_os("KIT_INSTANCE_SIGNATURE").filter(|v| !v.is_empty());
@@ -212,7 +207,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         },
     });
 
-    // 4. Vulkan / DRM
     let has_dri = Path::new("/dev/dri").read_dir().ok().is_some_and(|mut rd| {
         rd.any(|e| {
             e.ok()
@@ -250,7 +244,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         },
     });
 
-    // 5. Fonts
     let font_dir = font_dir_present();
     let allo_ok = fc_has_family("Allo Variable");
     let figtree_ok = fc_has_family("Figtree");
@@ -283,7 +276,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    // 6. Icons
     let files_icon = find_icon("bwliss-files.svg").is_some();
     let settings_icon = find_icon("configure-system.svg").is_some();
     out.push(if files_icon && settings_icon {
@@ -306,7 +298,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    // 7. Default configs
     let prefs_ok = crate::defaults::default_bwliss_prefs_path().is_some_and(|p| p.is_file());
     let kit_cfg_ok = crate::defaults::default_kit_config_path().is_some_and(|p| p.is_file());
     out.push(if prefs_ok && kit_cfg_ok {
@@ -339,7 +330,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    // 8. Wallpapers
     let configured_dir = extra
         .get("wallpaperFolder")
         .and_then(Value::as_str)
@@ -365,7 +355,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    // 9. Matugen
     let matugen = crate::matugen::probe_status(extra);
     out.push(if matugen.binary_path.is_none() {
         HealthCheck {
@@ -399,7 +388,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    // 10. FileChooser portal
     let portal_cfg = crate::defaults::xdg_config_home()
         .map(|d| d.join("xdg-desktop-portal/portals.conf"))
         .is_some_and(|p| {
@@ -432,7 +420,6 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    // 11. D-Bus & Clipboard helpers
     let has_dbus = std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some_and(|v| !v.is_empty());
     let has_clip = find_bin("wl-paste").is_some() && find_bin("cliphist").is_some();
     out.push(if has_dbus && has_clip {

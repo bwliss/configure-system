@@ -14,8 +14,7 @@ use serde_json::{Map, Value};
 
 const LOGO_COLOR_KEY: &str = "logo_color";
 const MAX_PREFERENCES_BYTES: usize = 1024 * 1024;
-// Linux open(2) flags. O_NONBLOCK keeps a FIFO from blocking open(2);
-// O_NOFOLLOW refuses symlinked lock files.
+
 const O_NONBLOCK: i32 = 0o4000;
 const O_NOFOLLOW: i32 = 0o400000;
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -24,19 +23,18 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 pub struct Preferences {
     #[serde(default = "default_logo_color")]
     pub logo_color: crate::theme::LogoColor,
-    /// Unknown top-level fields from the file, kept so a save does not drop
-    /// preferences owned by newer or older versions.
+
     #[serde(flatten)]
     #[doc(hidden)]
     pub extra: Map<String, Value>,
     #[serde(skip)]
     #[doc(hidden)]
     pub logo_color_baseline: crate::theme::LogoColor,
-    /// Snapshot of the loaded unknown fields, used to detect local edits.
+
     #[serde(skip)]
     #[doc(hidden)]
     pub extra_baseline: Map<String, Value>,
-    /// Raw JSON key/value snippets for unknown fields, preserving precision.
+
     #[serde(skip)]
     #[doc(hidden)]
     pub raw_extra: Vec<(String, Vec<u8>, Vec<u8>)>,
@@ -65,18 +63,12 @@ impl Default for Preferences {
 }
 
 impl Preferences {
-    /// Load the preferences file, or defaults only when it is absent.
-    ///
-    /// Existing malformed, non-regular, oversized or otherwise unreadable
-    /// state returns an error instead of looking like defaults, so a later save
-    /// cannot silently overwrite it.
+
     pub fn load() -> io::Result<Self> {
         let path = preferences_path()?;
         Self::load_from(&path)
     }
 
-    /// Atomically write the preferences, merging unknown fields from the
-    /// current file and preserving unknown fields written by another caller.
     pub fn save(&self) -> io::Result<()> {
         let path = preferences_path()?;
         self.save_to(&path)
@@ -172,8 +164,6 @@ impl Preferences {
         Ok(())
     }
 
-    /// Remove preference keys so the next `LookConfig` load falls back to
-    /// Lucid/the shipped defaults. Returns true when anything changed.
     pub fn clear_extra_keys(&mut self, keys: &[&str]) -> bool {
         let mut changed = false;
         for key in keys {
@@ -184,8 +174,6 @@ impl Preferences {
         changed
     }
 
-    /// Reset the first-class preference fields to their shipped defaults.
-    /// Returns true when either value changed.
     pub fn reset_known_defaults(&mut self) -> bool {
         let mut changed = false;
         let default_logo = default_logo_color();
@@ -260,9 +248,8 @@ fn parse_preferences(bytes: &[u8]) -> io::Result<ParsedPreferences> {
         None => crate::theme::LogoColor::Accent,
     };
 
-    // The known fields live in typed members; everything else is kept.
     map.remove(LOGO_COLOR_KEY);
-    // Retire the removed compact-bar preference on sight.
+
     map.remove("compact_bar");
     map.remove("compactBar");
 
@@ -383,9 +370,6 @@ fn encode_preferences(
     Ok(out)
 }
 
-// The input has already been validated by serde_json. This scanner only
-// records the exact source slice of each top-level member so unknown numbers
-// and any other valid JSON survive a round-trip without float conversion.
 fn extract_raw_object(bytes: &[u8]) -> io::Result<Vec<RawEntry>> {
     let mut i = 0usize;
     skip_json_ws(bytes, &mut i);
@@ -678,7 +662,6 @@ mod tests {
         assert_eq!(saved["flag"], Value::Bool(true));
         assert_eq!(saved["compact_bar"], Value::Null);
 
-        // A second save from the reloaded state must not lose them either.
         let reloaded = Preferences::load_from(&path).unwrap();
         reloaded.save_to(&path).unwrap();
         let saved_again: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
@@ -794,7 +777,6 @@ mod tests {
             assert_eq!(err.kind(), io::ErrorKind::InvalidData, "bad input {bad:?}");
             assert_eq!(fs::read(&path).unwrap(), bad);
 
-            // Even a fresh default snapshot must not overwrite malformed state.
             let save_err = Preferences::default().save_to(&path).unwrap_err();
             assert_eq!(save_err.kind(), io::ErrorKind::InvalidData);
             assert_eq!(fs::read(&path).unwrap(), bad);
@@ -872,7 +854,6 @@ mod tests {
         let mut first = Preferences::load_from(&path).unwrap();
         let mut second = Preferences::load_from(&path).unwrap();
 
-        // Second adds an unknown field and updates an existing unknown one.
         second
             .extra
             .insert("from_second".to_owned(), Value::from(42));
@@ -881,8 +862,6 @@ mod tests {
             .insert("keep".to_owned(), Value::String("b".to_owned()));
         second.save_to(&path).unwrap();
 
-        // First has a stale snapshot with a known field changed; its save must
-        // keep the other caller's unknown changes.
         first.logo_color = LogoColor::Original;
         first.save_to(&path).unwrap();
 
@@ -988,7 +967,6 @@ mod tests {
         original.save_to(&path).unwrap();
         let before = fs::read(&path).unwrap();
 
-        // Make the containing directory read-only so temp creation fails.
         let parent = path.parent().unwrap();
         let mode = fs::metadata(parent).unwrap().permissions().mode();
         dir_path_permissions(parent, 0o555);
@@ -1009,7 +987,7 @@ mod tests {
                 .collect();
             assert!(leftovers.is_empty());
         } else {
-            // Root ignores directory modes; only that environment skips this.
+
             let status = fs::read_to_string("/proc/self/status").unwrap();
             let uid_line = status.lines().find(|l| l.starts_with("Uid:")).unwrap();
             let uid = uid_line.split_whitespace().nth(1).unwrap();
@@ -1049,7 +1027,6 @@ mod tests {
         let p = config_path(None, Some(OsStr::new("/home/u"))).unwrap();
         assert_eq!(p, PathBuf::from("/home/u/.config/bwliss/preferences.json"));
 
-        // Relative XDG_CONFIG_HOME is ignored per the XDG base-dir spec.
         let p = config_path(Some(OsStr::new("relative")), Some(OsStr::new("/home/u"))).unwrap();
         assert_eq!(p, PathBuf::from("/home/u/.config/bwliss/preferences.json"));
 

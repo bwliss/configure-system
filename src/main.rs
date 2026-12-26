@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Command-line Configure System: inspect/edit preferences and render a page
-//! preview to PNG using Glint.
+//! Command-line Configure System: inspect/edit preferences and.
 
 use std::path::PathBuf;
 use std::process::ExitCode;

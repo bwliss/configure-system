@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Bounded, read-only Lucid appearance settings used by the Bwliss shell.
+//! Bounded, read-only Lucid appearance settings used by the Bwliss.
 
 use std::env;
 use std::fs::OpenOptions;
@@ -9,25 +9,23 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-/// Maximum Lucid preferences file size accepted (bytes).
 pub const PREFS_MAX_BYTES: usize = 1024 * 1024;
-/// Maximum blur slider file size accepted (bytes).
+
 pub const BLUR_MAX_BYTES: usize = 64 * 1024;
-/// `Theme.qml` type baseline multiplier.
+
 pub const TYPE_BASELINE: f32 = 0.9;
-/// `Theme.qml` motion baseline multiplier.
+
 pub const MOTION_BASELINE: f32 = 1.125;
-/// `Theme.qml` interface scale bounds.
+
 pub const UI_SCALE_MIN: f32 = 0.7;
 pub const UI_SCALE_MAX: f32 = 1.3;
-/// `Theme.qml` corner scale bounds.
+
 pub const CORNER_SCALE_MIN: f32 = 0.0;
 pub const CORNER_SCALE_MAX: f32 = 1.5;
-/// `Theme.qml` bar content scale bounds.
+
 pub const BAR_CONTENT_MIN: f32 = 0.8;
 pub const BAR_CONTENT_MAX: f32 = 1.4;
 
-// O_NONBLOCK keeps a FIFO from blocking open(2) in the read-only loader.
 const O_NONBLOCK: i32 = 0o4000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,8 +43,6 @@ fn look_error(message: impl Into<String>) -> LookError {
     LookError(message.into())
 }
 
-/// JavaScript `Math.round` semantics (ties toward +infinity), used by
-/// `Theme.qml`'s `dp`/`fs`/`rad` helpers.
 #[inline]
 pub fn js_round(value: f32) -> f32 {
     if value.is_finite() {
@@ -68,12 +64,9 @@ fn clamp_or(value: f32, default: f32, min: f32, max: f32) -> f32 {
     finite_or(value, default).clamp(min, max)
 }
 
-/// Raw known Lucid preferences with the defaults shipped in `Prefs.qml`.
-/// Unknown keys and fields are ignored. Values are kept in Lucid units (the
-/// `Theme.dp(...)` helpers are applied by [`LookConfig`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LucidPrefs {
-    // Scalar / theme controls
+
     pub accent_punch: f32,
     pub surface_darkness: f32,
     pub surface_tint: f32,
@@ -98,7 +91,6 @@ pub struct LucidPrefs {
     pub shell_gap: f32,
     pub wallpaper_folder: String,
 
-    // Bar
     pub bar_enabled: bool,
     pub bar_style: String,
     pub bar_position: String,
@@ -124,7 +116,6 @@ pub struct LucidPrefs {
     pub bar_joins: String,
     pub bar_join_dividers: bool,
 
-    // Bar module visibility
     pub show_workspaces: bool,
     pub show_media: bool,
     pub show_tray: bool,
@@ -142,7 +133,6 @@ pub struct LucidPrefs {
     pub workspaces_by_display: bool,
     pub audio_meters: bool,
 
-    // Bar module faces and layout details
     pub start_module_style: String,
     pub workspaces_style: String,
     pub workspaces_shown: u32,
@@ -161,7 +151,6 @@ pub struct LucidPrefs {
     pub system_bar_items: String,
     pub units: String,
 
-    // Launcher
     pub launcher_width: String,
     pub launcher_content_scale: f32,
     pub launcher_density: String,
@@ -179,7 +168,6 @@ pub struct LucidPrefs {
     pub launcher_power_search: bool,
     pub launcher_power_chips: bool,
 
-    // Dock
     pub dock_enabled: bool,
     pub dock_style: String,
     pub dock_icon_size: f32,
@@ -214,7 +202,6 @@ pub struct LucidPrefs {
     pub dock_visualiser_tint: String,
     pub dock_visualiser_rounded: bool,
 
-    // OSD, Tray, Clock, Control Centre extras
     pub osd_style: String,
     pub osd_position: String,
     pub tray_style: String,
@@ -414,8 +401,6 @@ fn get_string(object: &serde_json::Map<String, Value>, key: &str, default: &str)
         .unwrap_or_else(|| default.to_owned())
 }
 
-/// Parses a Lucid `prefs.json` document. Unknown keys are ignored and
-/// malformed/wrong-typed individual fields fall back to their Lucid defaults.
 pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
     let value: Value = serde_json::from_slice(bytes)
         .map_err(|err| look_error(format!("invalid Lucid prefs JSON: {err}")))?;
@@ -607,8 +592,6 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
     })
 }
 
-/// Parses `lucidbar/blur.json` (`{ "value": 0.8 }`). Values are clamped to
-/// `0..=1`; missing/non-numeric values are an error for the pure parser.
 pub fn parse_blur(bytes: &[u8]) -> Result<f32, LookError> {
     let value: Value = serde_json::from_slice(bytes)
         .map_err(|err| look_error(format!("invalid blur JSON: {err}")))?;
@@ -624,9 +607,6 @@ pub fn parse_blur(bytes: &[u8]) -> Result<f32, LookError> {
     Ok(amount.clamp(0.0, 1.0))
 }
 
-/// Overlays Bwliss preference overrides onto a Lucid prefs JSON object.
-/// An unreadable base document degrades to an empty object so overrides still
-/// apply with Lucid defaults.
 fn merged_lucid_bytes(base: &[u8], extra: &serde_json::Map<String, Value>) -> Vec<u8> {
     let mut object = serde_json::from_slice::<Value>(base)
         .ok()
@@ -641,7 +621,6 @@ fn merged_lucid_bytes(base: &[u8], extra: &serde_json::Map<String, Value>) -> Ve
     serde_json::to_vec(&Value::Object(object)).unwrap_or_else(|_| b"{}".to_vec())
 }
 
-/// Visibility-filtered bar module layout parsed from `barLayout`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BarZones {
     pub left: Vec<String>,
@@ -652,9 +631,7 @@ pub struct BarZones {
 impl BarZones {
     #[allow(dead_code)]
     fn default_layout() -> Self {
-        // `Prefs.parseBarLayout` on an unparseable arrangement: every module
-        // falls back to its home zone (the start button and the window module
-        // lead theirs), in catalogue order.
+
         Self {
             left: vec![
                 "start".into(),
@@ -674,9 +651,6 @@ impl BarZones {
     }
 }
 
-/// Lucid's bar module catalogue (`Prefs.barModules`): `(id, home zone, leads
-/// its zone)`. Order matches the catalogue, which is the order missing
-/// modules are restored in.
 pub const BAR_MODULE_CATALOGUE: [(&str, &str, bool); 11] = [
     ("workspaces", "left", false),
     ("media", "left", false),
@@ -691,7 +665,6 @@ pub const BAR_MODULE_CATALOGUE: [(&str, &str, bool); 11] = [
     ("apps", "center", false),
 ];
 
-/// Parsed and normalized bar appearance/configuration for the bar pass.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BarLook {
     pub enabled: bool,
@@ -756,7 +729,7 @@ pub struct BarLook {
 }
 
 impl BarLook {
-    /// Whether the named bar module is switched on in preferences.
+
     pub fn module_visible(&self, id: &str) -> bool {
         match id {
             "workspaces" => self.show_workspaces,
@@ -775,7 +748,6 @@ impl BarLook {
         }
     }
 
-    /// Whether the configured `barJoins` list joins `a` to `b`.
     pub fn joined(&self, a: &str, b: &str) -> bool {
         let Ok(Value::Array(items)) = serde_json::from_str::<Value>(&self.joins) else {
             return false;
@@ -788,15 +760,12 @@ impl BarLook {
         })
     }
 
-    /// Whether `systemBarItems` includes `item`.
     pub fn has_system_item(&self, item: &str) -> bool {
         self.system_bar_items
             .split(',')
             .any(|entry| entry.trim().eq_ignore_ascii_case(item))
     }
 
-    /// Whether any catalogue module is switched on. Lucid gates the bar's
-    /// exclusive zone on a shown module existing.
     pub fn any_module_enabled(&self) -> bool {
         [
             self.show_workspaces,
@@ -815,7 +784,6 @@ impl BarLook {
         .any(|shown| *shown)
     }
 
-    /// Visible module keys in a zone (`left`, `center`/`centre`, `right`).
     pub fn visible_keys<'a>(&'a self, zone: &str) -> Vec<&'a str> {
         let list = match zone {
             "left" => &self.layout.left,
@@ -830,21 +798,19 @@ impl BarLook {
     }
 }
 
-/// Context-menu surface metrics (Lucid `ContextMenu.qml` shape
-/// prefs; used by the shell's dock/tray context menus).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContextMenuLook {
     pub styled: bool,
     pub follow_theme: bool,
-    /// Whole-menu fade, border and text included (`0.3..=1.0`).
+
     pub opacity: f32,
-    /// Card corner radius in Lucid authored pixels.
+
     pub radius: f32,
-    /// Hover/pressed row pill radius in authored pixels.
+
     pub pill_radius: f32,
-    /// Row height in authored pixels.
+
     pub row_height: f32,
-    /// Smallest card width in authored pixels.
+
     pub min_width: f32,
 }
 
@@ -868,16 +834,15 @@ impl Default for ContextMenuLook {
     }
 }
 
-/// Parsed and normalized dock appearance/configuration.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DockLook {
     pub enabled: bool,
     pub style: String,
-    /// `dockIconSize` in Lucid authored pixels (apply `LookConfig::dp`).
+
     pub icon_size: f32,
-    /// `dockSpacing` in Lucid authored pixels.
+
     pub spacing: f32,
-    /// `dockRadius` in Lucid authored pixels.
+
     pub radius: f32,
     pub icon_padding: f32,
     pub bottom_margin: f32,
@@ -905,18 +870,14 @@ pub struct DockLook {
     pub visualiser: DockVisualiserLook,
 }
 
-/// Full-width audio visualiser strip drawn onscreen directly behind the
-/// dock (Lucid's `footBars` desktop visualiser, dock-attached). Keys and
-/// vocabulary mirror the Lucid visualiser widget options (`density`,
-/// `tint`, `rounded`) so the settings behave identically.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DockVisualiserLook {
     pub enabled: bool,
-    /// Strip height in Lucid authored pixels (apply `LookConfig::dp`).
+
     pub height: f32,
-    /// `wide` | `normal` | `fine` (Lucid visualiser density choice).
+
     pub density: String,
-    /// `accent` | `gradient` | `mono` (Lucid visualiser tint choice).
+
     pub tint: String,
     pub rounded: bool,
 }
@@ -986,10 +947,7 @@ impl DockLook {
 }
 
 fn parse_bar_layout(raw: &str) -> BarZones {
-    // Mirrors Lucid `Prefs.parseBarLayout`: unknown or repeated ids are
-    // skipped, and a module the arrangement leaves out goes back to the end
-    // of its home zone (the start button and the window module to the start
-    // of theirs), so every module always has a place.
+
     let parsed = serde_json::from_str::<Value>(raw).ok();
     let object = parsed.as_ref().and_then(Value::as_object);
     let mut zones = BarZones {
@@ -1043,23 +1001,21 @@ fn parse_bar_layout(raw: &str) -> BarZones {
     zones
 }
 
-/// Normalized Lucid look configuration consumed by Bwliss scenes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LookConfig {
-    /// Blur slider value, snapped to a locked Glass level
-    /// (`prefs_schema::glass::LEVELS`); always below 0.95.
+
     pub blur: f32,
-    /// `clamp(1 - blur * 0.85, 0, 1)` — Lucid `Theme.bg` alpha.
+
     pub glass_alpha: f32,
-    /// Clamped `Theme.uiScale`.
+
     pub ui_scale: f32,
-    /// Raw `fontScale` preference.
+
     pub font_scale: f32,
-    /// Lucid `Theme.fontScale = fontScale * 0.9 * uiScale`.
+
     pub type_scale: f32,
-    /// Clamped `Theme.cornerScale`.
+
     pub corner_scale: f32,
-    /// Clamped `Theme.barContent`.
+
     pub bar_content_scale: f32,
     pub motion_scale: f32,
     pub bar_motion_scale: f32,
@@ -1086,7 +1042,6 @@ pub struct LookConfig {
     pub context_menu: ContextMenuLook,
 }
 
-/// Lucid launcher panel, content and result preferences.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LauncherLook {
     pub width: String,
@@ -1321,8 +1276,6 @@ impl LookConfig {
         }
     }
 
-    /// Pure parser for fixture tests: prefs bytes plus optional blur bytes
-    /// (invalid inputs fall back to defaults just like [`LookConfig::load`]).
     pub fn from_json(prefs_bytes: &[u8], blur_bytes: Option<&[u8]>) -> Self {
         let prefs = parse_lucid_prefs(prefs_bytes).unwrap_or_default();
         let blur = blur_bytes
@@ -1331,15 +1284,10 @@ impl LookConfig {
         Self::from_parts(prefs, blur)
     }
 
-    /// Loads the two Lucid config files beneath `$HOME` read-only, bounded to
-    /// [`PREFS_MAX_BYTES`] / [`BLUR_MAX_BYTES`]. Missing or invalid files yield
-    /// Lucid defaults instead of errors.
     pub fn load() -> Self {
         Self::load_with_extra(&serde_json::Map::new())
     }
 
-    /// Loads Lucid defaults/config, then overlays Bwliss preference overrides
-    /// from `preferences.json` without modifying Lucid's files.
     pub fn load_with_extra(extra: &serde_json::Map<String, Value>) -> Self {
         let Some(home) = env::var_os("HOME").filter(|value| !value.is_empty()) else {
             return Self::with_glass(
@@ -1359,12 +1307,10 @@ impl LookConfig {
         Self::load_from_with_extra(&prefs_path, &blur_path, extra)
     }
 
-    /// Loads from explicit paths (testable, never touches the caller's HOME).
     pub fn load_from(prefs_path: &Path, blur_path: &Path) -> Self {
         Self::load_from_with_extra(prefs_path, blur_path, &serde_json::Map::new())
     }
 
-    /// Loads from explicit paths with Bwliss `preferences.extra` overrides.
     pub fn load_from_with_extra(
         prefs_path: &Path,
         blur_path: &Path,
@@ -1392,25 +1338,18 @@ impl LookConfig {
         look
     }
 
-    /// Files is a shell surface for Glass purposes: it always follows the
-    /// shared shell level (legacy per-app override keys are ignored).
     pub fn files_background_alpha(&self) -> f32 {
         self.glass_alpha
     }
 
-    /// Lucid `Theme.dp(px)` — rounds `px * uiScale`; fontScale is not part of
-    /// `dp()` and is applied only by [`LookConfig::fs`].
     pub fn dp(&self, px: f32) -> f32 {
         js_round(px * self.ui_scale)
     }
 
-    /// Lucid `Theme.fs(px)` — rounds `px * fontScale * 0.9 * uiScale`.
     pub fn fs(&self, px: f32) -> f32 {
         js_round(px * self.type_scale)
     }
 
-    /// Lucid `Theme.rad(px)` — small radii follow `dp()`, larger ones include
-    /// `cornerScale`.
     pub fn rad(&self, px: f32) -> f32 {
         if px < 8.0 {
             self.dp(px)
@@ -1419,92 +1358,70 @@ impl LookConfig {
         }
     }
 
-    /// Lucid `Theme.pill(size)` — half the short side, squaring off when the
-    /// corner dial is below 100% and capped at a pill above it.
     pub fn pill(&self, size: f32) -> f32 {
         size * 0.5 * self.corner_scale.min(1.0)
     }
 
-    /// Lucid `Theme.barDp(px)`.
     pub fn bar_dp(&self, px: f32) -> f32 {
         js_round(px * self.ui_scale * self.bar_content_scale)
     }
 
-    /// Lucid `Theme.barFs(px)` (also `barType` for the bar content size).
     pub fn bar_fs(&self, px: f32) -> f32 {
         js_round(px * self.type_scale * self.bar_content_scale)
     }
 
-    /// Lucid `Theme.typeSize(role)` — the M3 role's authored size through
-    /// `fontScale * typeBaseline * uiScale` (see `type_scale`).
     pub fn type_size_for(&self, role: crate::typography::TypeRole) -> f32 {
         self.fs(role.authored_px())
     }
 
-    /// Lucid `Theme.barType(role)` — `typeSize` through the bar content
-    /// scale (`barContentScale`, 0.95 in the live shell).
     pub fn bar_type_for(&self, role: crate::typography::TypeRole) -> f32 {
         self.bar_fs(role.authored_px())
     }
 
-    /// Lucid `Theme.typeWeight(role)`.
     pub const fn role_weight(role: crate::typography::TypeRole) -> u16 {
         role.weight()
     }
 
-    /// Lucid `LText` letter spacing for a role, in logical pixels.
     pub fn role_letter_spacing_px(role: crate::typography::TypeRole) -> f32 {
         role.letter_spacing_px()
     }
 
-    /// Lucid `Theme.ms(d)`.
     pub fn ms(&self, duration_ms: f32) -> f32 {
         js_round(duration_ms * self.motion_scale * MOTION_BASELINE)
     }
 
-    /// Lucid `Theme.barMs(d)` — bar motion scale on top of motionScale.
     pub fn bar_ms(&self, duration_ms: f32) -> f32 {
         js_round(duration_ms * self.motion_scale * MOTION_BASELINE * self.bar_motion_scale)
     }
 
-    /// Lucid `Prefs.barFull` (`barStyle === "full"`).
     pub fn bar_full(&self) -> bool {
         self.bar.style == "full"
     }
 
-    /// Whether Lucid `Units` reads metric temperatures.
     pub fn units_is_metric(&self) -> bool {
         self.bar.units != "imperial"
     }
 
-    /// Height of the full bar strip itself (`Theme.dp(Prefs.barHeight)`).
     pub fn full_strip_height(&self) -> f32 {
         self.dp(self.bar.height).max(1.0)
     }
 
-    /// `Theme.dp(Prefs.barFullCorner)` for the hanging bottom corner flares.
     pub fn full_corner_px(&self) -> f32 {
         self.dp(self.bar.full_corner).max(0.0)
     }
 
-    /// Lucid `Theme.dp(Prefs.barSideMargin)`.
     pub fn bar_side_margin_px(&self) -> f32 {
         self.dp(self.bar.side_margin)
     }
 
-    /// Lucid `Theme.dp(Prefs.barSpacing)`.
     pub fn bar_spacing_px(&self) -> f32 {
         self.dp(self.bar.spacing)
     }
 
-    /// Lucid `Theme.dp(Prefs.barZoneGap)`.
     pub fn bar_zone_gap_px(&self) -> f32 {
         self.dp(self.bar.zone_gap)
     }
 
-    /// Gap between a bar pill and its pop-up panel in pop-up mode
-    /// (`BarPill.qml`: the panel hangs flush in inline-expand mode and in
-    /// notched pop-up mode, and `barPopupGap` below the pill otherwise).
     pub fn bar_popup_gap_px(&self) -> f32 {
         if self.bar.popup_mode && !self.bar.popup_notched {
             self.dp(self.bar.popup_gap)
@@ -1513,10 +1430,6 @@ impl LookConfig {
         }
     }
 
-    /// Caps the corners at the bar seam while leaving the far edge rounded.
-    /// In notched pop-up mode (`barPopupMode` + `barPopupNotched`), the
-    /// bar-facing edge hangs completely flush with square corners so every
-    /// bar module popup reads unmistakably as a notch.
     pub fn bar_panel_radii(
         &self,
         radius: f32,
@@ -1554,7 +1467,6 @@ impl LookConfig {
         self.dock_slot_size() + self.dock_spacing_px()
     }
 
-    /// Lucid `DockRow.magW`.
     pub fn dock_mag_width(&self) -> f32 {
         (self.dock_pitch() * 0.75).max(self.dock_slot_size() * self.dock.magnify_width)
     }
@@ -1564,26 +1476,22 @@ impl LookConfig {
         self.dp(self.dock.icon_padding).min(limit).max(0.0)
     }
 
-    /// Lucid `Prefs.dockItemRadius`.
     pub fn dock_item_radius(&self) -> f32 {
         let pill = js_round(self.pill(self.dock_slot_size() + self.dp(20.0)));
         self.dp(4.0)
             .max(self.rad(self.dock.radius).min(pill) - self.dp(10.0))
     }
 
-    /// Lucid `shell.implicitHeight = iconSlot + dp(20)`.
     pub fn dock_shell_height(&self) -> f32 {
         self.dock_slot_size() + self.dp(20.0)
     }
 
-    /// Lucid `shell.radius`.
     pub fn dock_shell_radius(&self, shell_height: f32) -> f32 {
         self.rad(self.dock.radius)
             .min(js_round(self.pill(shell_height)))
             .max(0.0)
     }
 
-    /// Lucid `Prefs.effectiveDockBottomMargin` (a notch docks flush).
     pub fn dock_bottom_margin_px(&self) -> f32 {
         if self.dock.style == "notch" {
             0.0
@@ -1592,7 +1500,6 @@ impl LookConfig {
         }
     }
 
-    /// Lucid `Prefs.effectiveBarTopMargin`.
     pub fn bar_top_margin_px(&self) -> f32 {
         if self.bar.style == "notch" || self.bar.style == "full" {
             0.0
@@ -1601,23 +1508,19 @@ impl LookConfig {
         }
     }
 
-    /// Lucid `Prefs.barPillRadius`.
     pub fn bar_pill_radius(&self) -> f32 {
         self.rad(18.0)
             .min(js_round(self.pill(self.dp(self.bar.height))))
     }
 
-    /// `DockItem.hoverSwell`: `(active ? 0.12 : 0.08) * dockHoverEffect`.
     pub fn dock_hover_swell(&self, active: bool) -> f32 {
         (if active { 0.12 } else { 0.08 }) * self.dock.hover_effect
     }
 
-    /// `DockItem.hoverLift`: `(active ? dp(9) : dp(6)) * dockHoverEffect`.
     pub fn dock_hover_lift(&self, active: bool) -> f32 {
         (if active { self.dp(9.0) } else { self.dp(6.0) }) * self.dock.hover_effect
     }
 
-    /// `DockItem` press translation (`-Theme.dp(2)` in QML).
     pub fn dock_press_offset(&self) -> f32 {
         self.dp(2.0)
     }
@@ -1635,13 +1538,13 @@ mod glass_tests {
     #[test]
     fn files_glass_follows_the_shared_shell_level() {
         let mut extra = serde_json::Map::new();
-        // Legacy continuous values snap to the nearest locked level (0.8 -> Full).
+
         extra.insert("glassAmount".into(), serde_json::json!(0.8));
         let look = LookConfig::with_glass(LookConfig::default(), &extra);
         assert!((look.blur - 0.9).abs() < 1e-6);
         assert!((look.glass_alpha - 0.235).abs() < 1e-6);
         assert_eq!(look.files_background_alpha(), look.glass_alpha);
-        // Legacy per-app override keys are ignored: Files has no separate level.
+
         extra.insert("filesGlassOverride".into(), serde_json::json!(true));
         extra.insert("filesGlassOpacity".into(), serde_json::json!(0.6));
         let look = LookConfig::with_glass(look, &extra);
@@ -1692,7 +1595,6 @@ fn read_bounded(path: &Path, max_bytes: usize) -> io::Result<Option<Vec<u8>>> {
     Ok(Some(bytes))
 }
 
-/// Best-effort `#rrggbb` parser for outline colours.
 pub fn parse_hex_rgb(text: &str) -> Option<[u8; 3]> {
     let hex = text.trim().strip_prefix('#').unwrap_or(text.trim());
     if hex.len() != 6 || !hex.is_ascii() {
@@ -1736,13 +1638,12 @@ mod tests {
         assert_eq!(prefs.corner_scale, 1.25);
         assert_eq!(prefs.font_scale, 1.05);
         let look = LookConfig::from_parts(prefs, parse_blur(LIVE_BLUR).unwrap());
-        // Legacy continuous blur 0.8 snaps to the nearest locked level (Full).
+
         assert!((look.blur - 0.9).abs() < 1e-6);
         assert!((look.glass_alpha - 0.235).abs() < 1e-6);
         assert_eq!(look.ui_scale, 0.85);
         assert_eq!(look.corner_scale, 1.25);
 
-        // Theme.dp does not include fontScale.
         assert_eq!(look.dp(49.0), 42.0);
         assert_eq!(look.dp(17.0), 14.0);
         assert_eq!(look.dp(12.0), 10.0);
@@ -1750,15 +1651,15 @@ mod tests {
         assert_eq!(look.dp(20.0), 17.0);
         assert_eq!(look.dp(10.0), 9.0);
         assert_eq!(js_round(8.5), 9.0, "Math.round ties toward +infinity");
-        // fs applies fontScale * 0.9 * uiScale exactly once.
+
         assert!((look.type_scale - 1.05 * 0.9 * 0.85).abs() < 1e-6);
         assert_eq!(look.fs(10.0), 8.0);
         assert_eq!(look.fs(20.0), 16.0);
-        // rad(px): under 8 uses dp; larger includes cornerScale.
+
         assert_eq!(look.rad(6.0), look.dp(6.0));
         assert_eq!(look.rad(13.0), 14.0);
         assert_eq!(look.rad(18.0), 19.0);
-        // pill: half short side * min(1, cornerScale).
+
         assert_eq!(look.pill(59.0), 29.5);
 
         assert_eq!(look.dock_slot_size(), 42.0);
@@ -1805,7 +1706,6 @@ mod tests {
         assert_eq!(look.dock.visualiser.tint, "mono");
         assert!(!look.dock.visualiser.rounded);
 
-        // Unknown density/tint fall back to the Lucid footBars defaults.
         let prefs = parse_lucid_prefs(
             br#"{"dockVisualiserHeight":12,"dockVisualiserDensity":"bogus",
                 "dockVisualiserTint":"neon"}"#,
@@ -1860,8 +1760,7 @@ mod tests {
         assert_eq!(look.bar.position, "top");
         assert_eq!(look.bar_pill_radius(), 18.0);
         assert_eq!(look.bar_top_margin_px(), 22.0);
-        // The shipped arrangement names only its switched-on modules;
-        // parsing restores the rest to their home zones, as Lucid does.
+
         assert_eq!(
             look.bar.layout,
             BarZones {
@@ -1897,7 +1796,6 @@ mod tests {
         assert!(parse_blur(b"{\"value\":\"x\"}").is_err());
         assert!(parse_blur(b"{bad").is_err());
 
-        // Wrong typed individual fields keep their defaults.
         let prefs = parse_lucid_prefs(
             br#"{"uiScale":"big","dockIconSize":null,"dockMagnify":7,"barStyle":""}"#,
         )
@@ -1952,7 +1850,7 @@ mod tests {
         assert_eq!(look.ui_scale, 1.3);
         assert_eq!(look.corner_scale, 1.5);
         assert_eq!(look.bar_content_scale, 0.8);
-        // Out-of-range blur snaps to Full, still below the 0.95 cutoff.
+
         assert!((look.blur - 0.9).abs() < 1e-6);
         assert!((look.glass_alpha - 0.235).abs() < 1e-6);
         assert_eq!(look.dock.magnify_scale, 4.0);
@@ -1971,9 +1869,7 @@ mod tests {
         assert_eq!(look.bar_top_margin_px(), 0.0);
         assert_eq!(parse_hex_rgb("#112233"), Some([0x11, 0x22, 0x33]));
         assert_eq!(look.bar.visible_keys("center"), vec!["clock"]);
-        // Modules the arrangement omits are restored to their home zone:
-        // notifications and system (both on by default) join window (off)
-        // and tray (off here) on the right; start (off) leads the left.
+
         assert_eq!(
             look.bar.visible_keys("right"),
             vec!["notifications", "system"]
@@ -2006,7 +1902,7 @@ mod tests {
                 "power".to_owned()
             ]
         );
-        // An unparseable arrangement restores the whole catalogue.
+
         let recovered = parse_bar_layout("{not json");
         assert_eq!(recovered, BarZones::default_layout());
         assert!(LookConfig::default().bar.any_module_enabled());

@@ -1,5 +1,5 @@
-//! Declarative Configure System controls backed by Bwliss look preferences.
 // SPDX-License-Identifier: MPL-2.0
+//! Declarative Configure System controls backed by Bwliss look.
 
 use serde_json::{Map, Value};
 
@@ -31,9 +31,7 @@ pub enum PrefGate {
     On {
         key: &'static str,
     },
-    /// Inverse of `On`: the row is enabled only while `key` is off
-    /// (Lucid's Application font follows the interface font while
-    /// "Applications use the same font" is on).
+
     Off {
         key: &'static str,
     },
@@ -52,16 +50,12 @@ pub enum PrefControl {
         key: &'static str,
         options: &'static [PrefChoice],
     },
-    /// A compact dropdown over a static choice list (rendered like
-    /// [`PrefControl::FontChoice`]).
+
     Dropdown {
         key: &'static str,
         options: &'static [PrefChoice],
     },
-    /// A dropdown over the font families installed on this machine. The
-    /// option list is dynamic, so it cannot live in a `&'static` slice; the
-    /// value is still a plain string preference (see
-    /// [`installed_font_families`]).
+
     FontChoice {
         key: &'static str,
     },
@@ -73,17 +67,12 @@ pub enum PrefControl {
         suffix: &'static str,
         decimals: u8,
     },
-    /// A momentary button (Lucid's `M3Button` rows, e.g. Environment's
-    /// "Re-read from the system"). The key identifies the action, not a
-    /// persisted preference; activating it never saves a value.
+
     Action {
         key: &'static str,
         label: &'static str,
     },
-    /// Animation easing editor (cubic-bezier curve or physical
-    /// spring). The persisted value is the encoded string produced
-    /// by [`EasingValue::encode`]; `default_curve`/`default_spring`
-    /// seed the editor before anything is saved.
+
     Easing {
         key: &'static str,
         default_curve: [f32; 4],
@@ -91,21 +80,17 @@ pub enum PrefControl {
     },
 }
 
-/// Animation easing value: a cubic-bezier curve or a physical spring
-/// (`stiffness`, `damping`, `mass` — Hyprland `spring:` semantics).
-/// Encodes as `curve:x1,y1,x2,y2` or `spring:k,c,m` so it can ride
-/// the plain string preference channel.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EasingValue {
-    /// Cubic-bezier control points `(x1, y1, x2, y2)`.
+
     Curve([f32; 4]),
-    /// Physical spring parameters.
+
     Spring {
-        /// Spring constant `k`.
+
         stiffness: f32,
-        /// Damping coefficient `c`.
+
         damping: f32,
-        /// Mass `m`.
+
         mass: f32,
     },
 }
@@ -128,8 +113,7 @@ fn easing_num(value: f32) -> String {
 }
 
 impl EasingValue {
-    /// Parses `curve:x1,y1,x2,y2` / `spring:k,c,m` (whitespace
-    /// tolerated). Returns `None` on any malformed input.
+
     #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
         let (kind, rest) = raw.trim().split_once(':')?;
@@ -149,7 +133,6 @@ impl EasingValue {
         }
     }
 
-    /// Encodes to the persisted string form.
     #[must_use]
     pub fn encode(self) -> String {
         match self {
@@ -169,14 +152,11 @@ impl EasingValue {
         }
     }
 
-    /// Whether this is the spring form.
     #[must_use]
     pub const fn is_spring(self) -> bool {
         matches!(self, Self::Spring { .. })
     }
 
-    /// Builds from a Kit options JSON value (array = curve, object
-    /// with `stiffness`/`damping`/`mass` = spring).
     #[must_use]
     pub fn from_kit_value(value: &Value) -> Option<Self> {
         if let Some(items) = value.as_array() {
@@ -202,12 +182,9 @@ impl EasingValue {
         })
     }
 
-    /// The Kit JSON value for this easing (array for curves, object
-    /// for springs) — what `kit.effects(open_curve=…)` receives.
     #[must_use]
     pub fn to_kit_value(self) -> Value {
-        // Round-trip through the 2-decimal text snap so emitted
-        // Python shows `0.05` rather than the f32 expansion.
+
         let round2 = |v: f32| (f64::from(v) * 100.0).round() / 100.0;
         match self {
             Self::Curve([a, b, c, d]) => {
@@ -239,8 +216,6 @@ impl PrefControl {
         }
     }
 
-    /// Small discrete integer counts that work better as an inline `- / +`
-    /// stepper than a full-width slider.
     pub fn prefers_stepper(self) -> bool {
         match self {
             Self::Number { key, decimals: 0, .. } => matches!(
@@ -257,13 +232,10 @@ impl PrefControl {
         }
     }
 
-    /// Value the control should show for `look` when no control is being dragged.
     pub fn current(self, look: &LookConfig) -> CurrentValue {
         self.current_with(look, &Map::new())
     }
 
-    /// Value the control should show, including overrides kept in
-    /// `Preferences.extra` (used by pages beyond the original Lucid fields).
     pub fn current_with(self, look: &LookConfig, extra: &Map<String, Value>) -> CurrentValue {
         match self {
             Self::Toggle { key } => {
@@ -411,8 +383,6 @@ pub fn gate_open_with(
     }
 }
 
-/// Extra-map aware current value helpers. `extra` takes precedence so keys
-/// stored only in `Preferences.extra` display their saved value immediately.
 pub fn current_bool_with(look: &LookConfig, extra: &Map<String, Value>, key: &str) -> Option<bool> {
     if let Some(value) = extra.get(key).and_then(Value::as_bool) {
         return Some(value);
@@ -425,10 +395,7 @@ pub fn current_choice_with(
     extra: &Map<String, Value>,
     key: &str,
 ) -> Option<String> {
-    // Lucid persists the recorder's countdown and frame rate as integers
-    // (`recordCountdown`, `recordFps` in `Prefs.qml`), displayed here as
-    // segmented choices. Accept the saved integer, an integer-valued
-    // float written by an earlier slider UI, and a numeric string.
+
     if matches!(key, "recordCountdown" | "recordFps") {
         if let Some(value) = extra.get(key) {
             return numeric_choice_string(value).or_else(|| current_choice(look, key));
@@ -442,8 +409,6 @@ pub fn current_choice_with(
     current_choice(look, key)
 }
 
-/// Canonical segmented-choice spelling of a persisted integer choice:
-/// `3`, `3.0` and `"3"` all read back as `"3"`.
 fn numeric_choice_string(value: &Value) -> Option<String> {
     let number = value.as_f64().or_else(|| {
         value
@@ -550,12 +515,10 @@ fn is_look_number_key(key: &str) -> bool {
 
 pub const HEADER_BUTTON_ORDER: &[&str] = &["edit", "settings", "lock", "suspend", "power"];
 
-/// Returns whether `token` is enabled in a comma-separated `systemHeaderButtons` value.
 pub fn header_button_enabled(raw: &str, token: &str) -> bool {
     raw.split(',').any(|part| part.trim() == token)
 }
 
-/// Toggles `token` in a comma-separated `systemHeaderButtons` value while keeping canonical order.
 pub fn toggle_header_button(raw: &str, token: &str, enabled: bool) -> String {
     let mut items: Vec<&str> = HEADER_BUTTON_ORDER
         .iter()
@@ -568,7 +531,7 @@ pub fn toggle_header_button(raw: &str, token: &str, enabled: bool) -> String {
             }
         })
         .collect();
-    // Preserve at least the settings button so the panel stays configurable.
+
     if items.is_empty() {
         items.push("settings");
     }
@@ -752,10 +715,6 @@ pub fn current_number(look: &LookConfig, key: &str) -> Option<f32> {
     })
 }
 
-/// Font families installed on this machine, deduplicated case-insensitively
-/// and sorted the way Qt's `fontFamilies()` presents them. Loaded once via
-/// fontdb's system scan and cached for the life of the process; installing a
-/// font while the shell runs takes effect on the next restart.
 pub fn installed_font_families() -> std::sync::Arc<Vec<String>> {
     static FAMILIES: std::sync::OnceLock<std::sync::Arc<Vec<String>>> = std::sync::OnceLock::new();
     std::sync::Arc::clone(
@@ -787,11 +746,6 @@ fn load_installed_font_families() -> Vec<String> {
     families
 }
 
-/// `installed` plus `current` when it is not already listed (case-insensitive
-/// match counts as listed, keeping the installed spelling). This is how a
-/// saved value naming a font that is no longer — or never was — installed
-/// stays visible and selectable in the dropdown instead of vanishing. The
-/// result stays sorted case-insensitively.
 pub fn font_families_with_current(installed: &[String], current: &str) -> Vec<String> {
     let current = current.trim();
     let mut families: Vec<String> = installed.to_vec();
@@ -810,10 +764,6 @@ pub fn font_families_with_current(installed: &[String], current: &str) -> Vec<St
     families
 }
 
-/// Text families KitWM embeds in its binary (`kitwm::fonts::face`), so a
-/// titlebar can always render them even when they are not installed as
-/// system fonts. Material Symbols is deliberately excluded: it holds
-/// icon glyphs, not title text.
 pub const TITLEBAR_BUNDLED_FAMILIES: &[&str] = &[
     "Google Sans Flex",
     "Plus Jakarta Sans",
@@ -821,11 +771,6 @@ pub const TITLEBAR_BUNDLED_FAMILIES: &[&str] = &[
     "Google Sans Code",
 ];
 
-/// The dropdown list for a font row: the installed families plus the
-/// current value, with KitWM's bundled faces merged in for the titlebar
-/// font row only (the shell's own font rows keep the purely installed
-/// list). Stays sorted case-insensitively, like
-/// [`font_families_with_current`].
 pub fn font_families_for(key: &str, current: &str) -> Vec<String> {
     let mut families = font_families_with_current(&installed_font_families(), current);
     if key == "titlebarFont" {
@@ -846,9 +791,6 @@ pub fn font_families_for(key: &str, current: &str) -> Vec<String> {
     families
 }
 
-/// Case-insensitive substring filter over `families`, mirroring Lucid's
-/// FontPicker (`Qt.fontFamilies()` filtered by the search text). An empty or
-/// all-whitespace filter matches everything.
 pub fn filter_font_families(families: &[String], filter: &str) -> Vec<String> {
     let query = filter.trim().to_lowercase();
     if query.is_empty() {
@@ -861,7 +803,6 @@ pub fn filter_font_families(families: &[String], filter: &str) -> Vec<String> {
         .collect()
 }
 
-/// Index of `value` in `families`: exact match first, then case-insensitive.
 pub fn font_family_index(families: &[String], value: &str) -> Option<usize> {
     families
         .iter()
@@ -873,7 +814,6 @@ pub fn font_family_index(families: &[String], value: &str) -> Option<usize> {
         })
 }
 
-/// Installed cursor themes discovered across XDG icon directories.
 pub fn cursor_themes() -> Vec<String> {
     let mut names = std::collections::BTreeSet::new();
     let mut roots = vec![
@@ -903,7 +843,6 @@ pub fn cursor_themes() -> Vec<String> {
     names.into_iter().collect()
 }
 
-/// Installed icon themes discovered across XDG icon directories.
 pub fn icon_themes() -> Vec<String> {
     let mut names = std::collections::BTreeSet::new();
     let mut roots = vec![
@@ -934,7 +873,6 @@ pub fn icon_themes() -> Vec<String> {
     names.into_iter().collect()
 }
 
-/// Static dropdown options declared for `key`, if its row uses `PrefControl::Dropdown`.
 pub fn pref_dropdown_options_for_key(key: &str) -> Option<&'static [PrefChoice]> {
     for page in PAGES {
         for section in page.sections {
@@ -950,7 +888,6 @@ pub fn pref_dropdown_options_for_key(key: &str) -> Option<&'static [PrefChoice]>
     None
 }
 
-/// The gate declared for the row controlling `key`, if that row is gated.
 pub fn pref_gate_for_key(key: &str) -> Option<PrefGate> {
     for page in PAGES {
         for section in page.sections {
@@ -964,8 +901,6 @@ pub fn pref_gate_for_key(key: &str) -> Option<PrefGate> {
     None
 }
 
-/// The application font Lucid's `Env.appFont` resolves to: the interface
-/// font while `envFontSync` is on, otherwise the separate `envAppFont`.
 pub fn env_app_font(look: &LookConfig, extra: &Map<String, Value>) -> String {
     if current_bool_with(look, extra, "envFontSync").unwrap_or(false) {
         look.font_family.clone()
@@ -987,13 +922,6 @@ fn font_size_label(size: f32) -> String {
     }
 }
 
-/// The one `org.gnome.desktop.interface` gsettings write Lucid's
-/// `envtool.py` makes for a font-preference change, as `(key, "Family Size")`.
-/// This is the live channel `Env.payload` feeds (`document-font-name`,
-/// `monospace-font-name`, `font-name`); a write is produced only for the
-/// role that was explicitly saved. Empty families write nothing, as in
-/// envtool. The full probe/adopt/apply pass lives in
-/// [`crate::env_fonts`].
 pub fn font_gsettings_write(
     changed_key: &str,
     look: &LookConfig,
@@ -1007,8 +935,7 @@ pub fn font_gsettings_write(
         let size = current_number_with(look, extra, size_key).unwrap_or(11.0);
         Some(format!("{family} {}", font_size_label(size)))
     };
-    // Extra is the preference store the save just landed in; the look
-    // value is only the fallback for a role saved before this session.
+
     let saved_family = |key: &str, fallback: &str| -> String {
         extra
             .get(key)
@@ -1029,7 +956,7 @@ pub fn font_gsettings_write(
             let family = env_app_font(look, extra);
             describe(&family, "envAppFontSize").map(|value| ("font-name", value))
         }
-        // The interface font reaches applications only while synced.
+
         "fontFamily" if current_bool_with(look, extra, "envFontSync").unwrap_or(false) => {
             describe(&look.font_family, "envAppFontSize").map(|value| ("font-name", value))
         }
@@ -1037,8 +964,6 @@ pub fn font_gsettings_write(
     }
 }
 
-/// The single Glass row, shared by the standalone Glass page and the
-/// Appearance page's Glass & blur section.
 pub const GLASS_ROWS: &[PrefRow] = &[PrefRow {
     title: "Glass level",
     description: "Translucency for the bar, dock, panels and widgets.",
@@ -1062,9 +987,6 @@ pub static GLASS_PAGE: PrefPage = PrefPage {
     sections: &[PrefSection::list("GLASS", GLASS_ROWS)],
 };
 
-/// `palettePreset` mirror of a `themeId` colour-source choice. The two keys
-/// grew separately (Theme page vs Palettes page); `themeId` is canonical now
-/// and the preset key is kept in step for legacy readers.
 pub fn palette_preset_for_theme_id(id: &str) -> &'static str {
     match id {
         "custom" => "your-colour",
@@ -1078,7 +1000,6 @@ pub fn palette_preset_for_theme_id(id: &str) -> &'static str {
     }
 }
 
-/// `themeId` equivalent of a legacy `palettePreset` choice.
 pub fn theme_id_for_palette_preset(id: &str) -> &'static str {
     match id {
         "your-colour" => "custom",
@@ -2325,8 +2246,6 @@ const BAR_MOD_TRAY_STYLE: &[PrefRow] = &[BAR_TRAY_POPUP_ROWS[0]];
 const BAR_MOD_NOTIF_STYLE: &[PrefRow] = &[BAR_TRAY_POPUP_ROWS[1]];
 const BAR_MOD_OSD_STYLE: &[PrefRow] = &[BAR_TRAY_POPUP_ROWS[2]];
 
-/// Focused Bar module pages opened from each module's `>` button (mirrors
-/// Bar Edit Mode). Order matches `BAR_MODULE_ROWS`.
 pub const BAR_MODULE_PAGES: &[PrefPage] = &[
     PrefPage {
         slug: "bar-layout",
@@ -2795,8 +2714,6 @@ pub const OSD_PAGE: PrefPage = PrefPage {
     sections: &[PrefSection::list("Popups", OSD_PAGE_ROWS)],
 };
 
-/// Host pages only: search, defaults and page resets iterate this list,
-/// so folded pages appear under their host's slug with all their keys.
 pub const PAGES: &[&PrefPage] = &[
     &APPEARANCE_PAGE,
     &WALLPAPER_PAGE,
@@ -2820,9 +2737,6 @@ pub const PAGES: &[&PrefPage] = &[
     &extra_pages::USERS_PAGE,
 ];
 
-/// Folded pages, kept defined so per-slug lookups (reset keys for a
-/// legacy slug such as "glass" or "genie") keep their precise old
-/// meaning. Navigation and search never list these.
 pub const FOLDED_PAGES: &[&PrefPage] = &[
     &extra_pages::COMPOSITOR_PAGE,
     &GLASS_PAGE,
@@ -2839,9 +2753,6 @@ pub const FOLDED_PAGES: &[&PrefPage] = &[
     &extra_pages::LOCK_PAGE,
 ];
 
-/// Persisted keys behind Lucid's notification page reset
-/// (`Prefs.notifKeys`). `notifSeenApps` is deliberately absent: Lucid's
-/// reset keeps the list of applications that have sent notifications.
 pub const NOTIFICATION_RESET_KEYS: &[&str] = &[
     "toastEnabled",
     "toastTimeout",
@@ -2870,10 +2781,6 @@ pub const NOTIFICATION_RESET_KEYS: &[&str] = &[
     "toastMaxVisible",
 ];
 
-/// Keys cleared when resetting capture preferences beyond the visible
-/// page rows: the folder and OCR keys (no declarative control kind yet)
-/// and the pre-parity `capture*` spellings, whose saved values must not
-/// outlive a reset and resurrect through the runtime's legacy fallback.
 pub const CAPTURE_RESET_EXTRA_KEYS: &[&str] = &[
     "shotFolder",
     "recordFolder",
@@ -2887,7 +2794,6 @@ pub const CAPTURE_RESET_EXTRA_KEYS: &[&str] = &[
     "captureEncoder",
 ];
 
-/// Reset one preference key to its shipped default. Returns true if changed.
 pub fn reset_preference(prefs: &mut crate::preferences::Preferences, key: &str) -> bool {
     match key {
         "logo_color" | "logo_color_baseline" => {
@@ -2895,14 +2801,11 @@ pub fn reset_preference(prefs: &mut crate::preferences::Preferences, key: &str) 
             prefs.logo_color = crate::theme::LogoColor::Accent;
             changed
         }
-        // The dock hide-mode choice is two persisted booleans (Lucid's
-        // `dockAutoHide`/`dockDynamicHide`); clearing the synthetic
-        // choice key alone never resets anything.
+
         "dockHideMode" => {
             prefs.clear_extra_keys(&["dockAutoHide", "dockDynamicHide", "dockHideMode"])
         }
-        // Canonical Lucidshot keys and their pre-parity spellings clear
-        // together, so a legacy value cannot reappear on the next load.
+
         "shotSaveFile" | "captureSave" => prefs.clear_extra_keys(&["shotSaveFile", "captureSave"]),
         "shotLoupe" | "captureMagnifier" => {
             prefs.clear_extra_keys(&["shotLoupe", "captureMagnifier"])
@@ -2917,8 +2820,6 @@ pub fn reset_preference(prefs: &mut crate::preferences::Preferences, key: &str) 
     }
 }
 
-/// Reset every preference shown on the page with this slug (`bar` works for
-/// the bar page's `bar-layout` schema slug too). Returns true if anything changed.
 pub fn reset_page_preferences(prefs: &mut crate::preferences::Preferences, slug: &str) -> bool {
     let keys = keys_for_slug(slug);
     let mut changed = prefs.clear_extra_keys(&keys);
@@ -2930,13 +2831,11 @@ pub fn reset_page_preferences(prefs: &mut crate::preferences::Preferences, slug:
             prefs.clear_extra_keys(&["envAdopted", "envDocumentFontSize", "envMonoFontSize"]);
     }
     if matches!(slug, "general" | "appearance") {
-        // General's bespoke known default (logo colour) now hosts on the
-        // merged Appearance page.
+
         changed |= prefs.reset_known_defaults();
     }
     if slug == "dock" {
-        // Persisted equivalents of the dockHideMode choice (see
-        // `reset_preference`).
+
         changed |= prefs.clear_extra_keys(&["dockAutoHide", "dockDynamicHide", "dockHideMode"]);
     }
     if slug == "capture" {
@@ -2945,17 +2844,13 @@ pub fn reset_page_preferences(prefs: &mut crate::preferences::Preferences, slug:
     changed
 }
 
-/// All preference keys (including extra-map keys) shown on `slug`.
 pub fn keys_for_slug(slug: &str) -> Vec<&'static str> {
     let slug = if slug == "bar" { "bar-layout" } else { slug };
-    // The Notifications page is painted from `NotificationSetting` rows,
-    // not a declarative page, but its reset still owns Lucid's
-    // `notifKeys`.
+
     if slug == "notifications" {
         return NOTIFICATION_RESET_KEYS.to_vec();
     }
-    // Host pages first (their sections carry every folded key); a
-    // folded slug keeps its precise old key set via FOLDED_PAGES.
+
     let mut keys: Vec<&'static str> = match PAGES
         .iter()
         .chain(FOLDED_PAGES.iter())
@@ -2969,8 +2864,7 @@ pub fn keys_for_slug(slug: &str) -> Vec<&'static str> {
         None => Vec::new(),
     };
     match slug {
-        // Persisted equivalents of synthetic page keys, plus keys with
-        // no page row (see `reset_page_preferences`).
+
         "bar-layout" => {
             for page in BAR_MODULE_PAGES {
                 for section in page.sections {
@@ -2996,7 +2890,6 @@ pub fn keys_for_slug(slug: &str) -> Vec<&'static str> {
     keys
 }
 
-/// Human-readable reason a gated row is disabled, or `None` when enabled.
 pub fn gate_reason_with(
     look: &LookConfig,
     extra: &Map<String, Value>,
@@ -3062,7 +2955,6 @@ fn choice_label(key: &str, value: &str) -> String {
     value.to_owned()
 }
 
-/// Normalize search text the way Lucid's SettingsIndex does.
 pub fn normalize_search(text: &str) -> String {
     text.to_lowercase()
         .chars()
@@ -3155,8 +3047,6 @@ fn score_fields(fields: &[(i32, &str)], words: &[&str]) -> i32 {
     total
 }
 
-/// Search every configured settings page and control. Results are ranked by
-/// score and page order; page matches use an empty `key`.
 pub fn search_settings(query: &str) -> Vec<PrefSearchHit> {
     let words: Vec<String> = normalize_search(query)
         .split_whitespace()

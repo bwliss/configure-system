@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Declarative user keybind model, action catalog, conflict checking, and
-//! atomic JSON persistence (`~/.config/bwliss/keybinds.json`).
+//! Declarative user keybind model, action catalog, conflict.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// Category grouping shown in Configure System's Keybinds editor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum KeybindCategory {
@@ -58,7 +56,6 @@ impl KeybindCategory {
     }
 }
 
-/// Curated preset action offered in the Keybinds inline editor.
 #[derive(Clone, Copy, Debug)]
 pub struct ActionPreset {
     pub category: KeybindCategory,
@@ -69,7 +66,7 @@ pub struct ActionPreset {
 }
 
 pub const ACTION_PRESETS: &[ActionPreset] = &[
-    // Window
+
     ActionPreset { category: KeybindCategory::Window, label: "Close window", detail: "Close focused window", action: "killclient", args: &[] },
     ActionPreset { category: KeybindCategory::Window, label: "Toggle floating", detail: "Switch tiled and floating", action: "togglefloating", args: &[] },
     ActionPreset { category: KeybindCategory::Window, label: "Toggle fullscreen", detail: "Fill active output", action: "togglefullscreen", args: &[] },
@@ -81,7 +78,7 @@ pub const ACTION_PRESETS: &[ActionPreset] = &[
     ActionPreset { category: KeybindCategory::Window, label: "Toggle scratchpad", detail: "Show or hide scratchpad", action: "toggle_special_tag", args: &[] },
     ActionPreset { category: KeybindCategory::Window, label: "Move to scratchpad", detail: "Park window in scratchpad", action: "tag_special_tag", args: &[] },
     ActionPreset { category: KeybindCategory::Window, label: "Cycle layout", detail: "Switch tiling layout", action: "switch_layout", args: &[] },
-    // Workspace
+
     ActionPreset { category: KeybindCategory::Workspace, label: "Workspace 1", detail: "Switch to workspace 1", action: "view", args: &["1"] },
     ActionPreset { category: KeybindCategory::Workspace, label: "Workspace 2", detail: "Switch to workspace 2", action: "view", args: &["2"] },
     ActionPreset { category: KeybindCategory::Workspace, label: "Workspace 3", detail: "Switch to workspace 3", action: "view", args: &["3"] },
@@ -102,7 +99,7 @@ pub const ACTION_PRESETS: &[ActionPreset] = &[
     ActionPreset { category: KeybindCategory::Workspace, label: "Send to workspace 8", detail: "Move window to 8", action: "movetoworkspace", args: &["8"] },
     ActionPreset { category: KeybindCategory::Workspace, label: "Send to workspace 9", detail: "Move window to 9", action: "movetoworkspace", args: &["9"] },
     ActionPreset { category: KeybindCategory::Workspace, label: "Send to workspace 10", detail: "Move window to 10", action: "movetoworkspace", args: &["10"] },
-    // Shell
+
     ActionPreset { category: KeybindCategory::Shell, label: "App launcher", detail: "Toggle launcher", action: "spawn", args: &["$HOME/.config/kit/shell-dispatch launcher toggle"] },
     ActionPreset { category: KeybindCategory::Shell, label: "Command palette", detail: "Open launcher commands", action: "spawn", args: &["$HOME/.config/kit/shell-dispatch launcher command"] },
     ActionPreset { category: KeybindCategory::Shell, label: "Wallpaper picker", detail: "Choose wallpaper", action: "spawn", args: &["$HOME/.config/kit/shell-dispatch launcher wallpaper"] },
@@ -120,7 +117,7 @@ pub const ACTION_PRESETS: &[ActionPreset] = &[
     ActionPreset { category: KeybindCategory::Shell, label: "Session menu", detail: "Power & logout menu", action: "spawn", args: &["$HOME/.config/kit/shell-dispatch session toggle"] },
     ActionPreset { category: KeybindCategory::Shell, label: "Lock screen", detail: "Lock immediately", action: "spawn", args: &["$HOME/.config/kit/shell-dispatch lock lock"] },
     ActionPreset { category: KeybindCategory::Shell, label: "Keybinds overlay", detail: "Toggle shortcut sheet", action: "spawn", args: &["$HOME/.config/kit/shell-dispatch keybinds toggle"] },
-    // System
+
     ActionPreset { category: KeybindCategory::System, label: "Volume up", detail: "Raise audio by 5%", action: "volume_up", args: &["5"] },
     ActionPreset { category: KeybindCategory::System, label: "Volume down", detail: "Lower audio by 5%", action: "volume_down", args: &["5"] },
     ActionPreset { category: KeybindCategory::System, label: "Mute audio", detail: "Toggle sink mute", action: "volume_mute", args: &[] },
@@ -133,7 +130,6 @@ pub const ACTION_PRESETS: &[ActionPreset] = &[
     ActionPreset { category: KeybindCategory::System, label: "Toggle wireless", detail: "Toggle rfkill radios", action: "spawn", args: &["rfkill toggle all"] },
 ];
 
-/// Returns presets belonging to `category`.
 pub fn presets_for(category: KeybindCategory) -> Vec<&'static ActionPreset> {
     ACTION_PRESETS
         .iter()
@@ -141,7 +137,6 @@ pub fn presets_for(category: KeybindCategory) -> Vec<&'static ActionPreset> {
         .collect()
 }
 
-/// One persisted user keybind stored in `~/.config/bwliss/keybinds.json`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UserKeybind {
@@ -205,8 +200,7 @@ impl UserKeybind {
         };
         let mut parts: Vec<String> = self.mods.iter().map(|m| pretty_mod(m)).collect();
         if let Some(k) = key_pretty {
-            // Tap-Super release binds carry `mods: ["SUPER"]` and `key: "Super_L"`;
-            // avoid showing duplicate `[Super] [Super]` keycaps.
+
             if !(self.release && parts.len() == 1 && parts[0].eq_ignore_ascii_case(&k)) {
                 parts.push(k);
             }
@@ -231,14 +225,11 @@ impl Default for UserKeybindsFile {
     }
 }
 
-/// Path to `~/.config/bwliss/keybinds.json`.
 pub fn user_keybinds_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
     Some(PathBuf::from(home).join(".config/bwliss/keybinds.json"))
 }
 
-/// Loads user keybinds, seeding from `~/.config/kit/lucid_binds.py` if no
-/// `keybinds.json` exists yet.
 pub fn load_user_keybinds() -> UserKeybindsFile {
     if let Some(path) = user_keybinds_path() {
         if let Ok(bytes) = fs::read(&path) {
@@ -252,7 +243,6 @@ pub fn load_user_keybinds() -> UserKeybindsFile {
     seed_from_lucid_binds()
 }
 
-/// Atomically persists `file` to `~/.config/bwliss/keybinds.json`.
 pub fn save_user_keybinds(file: &UserKeybindsFile) -> Result<PathBuf, String> {
     let path = user_keybinds_path().ok_or_else(|| "HOME is not set".to_owned())?;
     save_user_keybinds_to(&path, file)?;
@@ -270,8 +260,6 @@ pub fn save_user_keybinds_to(path: &Path, file: &UserKeybindsFile) -> Result<(),
     Ok(())
 }
 
-/// Reads `~/.config/kit/lucid_binds.py` into labeled `UserKeybind` entries so
-/// the first open of the editor shows the user's real live shortcuts.
 pub fn seed_from_lucid_binds() -> UserKeybindsFile {
     let mut binds = Vec::new();
     let Some(home) = std::env::var_os("HOME") else {

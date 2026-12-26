@@ -1,5 +1,5 @@
-//! Additional declarative Configure System pages (Lucid parity).
 // SPDX-License-Identifier: MPL-2.0
+//! Additional declarative Configure System pages (Lucid parity).
 
 use crate::prefs_schema::{PrefChoice, PrefControl, PrefGate, PrefPage, PrefRow, PrefSection};
 
@@ -107,13 +107,11 @@ macro_rules! easing_row {
     };
 }
 
-/// Default boolean for keys stored only in `Preferences.extra`.
 pub fn default_bool(key: &str) -> Option<bool> {
     Some(match key {
         "envFontSync" | "envAdopted" => false,
         "autoColorMode" | "lockNotificationPreviews" => false,
-        // Lucid Prefs.qml ships the toolkit scopes on; a saved preference
-        // still wins over these defaults.
+
         "envApplyGtk" | "envApplyQt" | "envApplyHypr" => true,
         "liveWallpapers" | "wallpaperPreview" => true,
         "displayHdr" => false,
@@ -134,8 +132,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
         "networkHotspot" => false,
         "powerDim" => true,
         "powerShowPercentage" => true,
-        // Lucidshot keys (`Prefs.qml`): captures keep a file, window shots
-        // keep rounded corners and the drag lens shows by default.
+
         "shotSaveFile" | "shotRoundWindows" | "shotLoupe" => true,
         "contextMenuStyled" | "contextMenuFollowTheme" => true,
         "idleEnabled" => true,
@@ -185,7 +182,6 @@ pub fn default_bool(key: &str) -> Option<bool> {
     })
 }
 
-/// Default choice for keys stored only in `Preferences.extra`.
 pub fn default_choice(key: &str) -> Option<&'static str> {
     Some(match key {
         "themeId" => "matugen",
@@ -196,16 +192,14 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "envIconTheme" | "envCursorTheme" => "",
         "palettePreset" => "matugen",
         "envAppFont" => "",
-        // Matches `TitlebarState`'s default family in `kit_apply.rs`, so
-        // the row shows what KitWM renders before anything is saved.
+
         "titlebarFont" => "Allo Variable",
         "envThemeMode" => "auto",
         "workspaceTransition" => "slide",
         "audioBackend" => "pipewire",
         "kdeTransport" => "network",
         "powerProfile" => "balanced",
-        // Lucidshot (`Prefs.qml` / `CapturePage.qml`): the post-capture
-        // card, the OCR languages and the recorder encoder.
+
         "shotPreview" => "preview",
         "shotOcrLang" => "eng",
         "recordEncoder" => "auto",
@@ -217,8 +211,7 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "storageDiskMount" => "auto",
         "windowLayout" => "grid",
         "wallpaperFolder" => "",
-        // Lucid Prefs.qml defaults for the immersive wallpaper picker
-        // (Settings -> Theme -> Wallpaper picker). A saved preference wins.
+
         "wallpaperPickerStyle" => "strip",
         "wallpaperPickerKeys" => "sides",
         "wallpaperScrollAxis" => "horizontal",
@@ -227,12 +220,11 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "wallpaperTilesAspect" => "square",
         "wallpaperBentoHero" => "medium",
         "desktopDropAction" => "copy",
-        "freezeMode" => "fullscreen", // reused by live wallpaper settings if present
+        "freezeMode" => "fullscreen",
         _ => return None,
     })
 }
 
-/// Default number for keys stored only in `Preferences.extra`.
 pub fn default_number(key: &str) -> Option<f32> {
     Some(match key {
         "wallTransDuration" => 1.0,
@@ -254,7 +246,7 @@ pub fn default_number(key: &str) -> Option<f32> {
         "powerAutoSuspendMin" => 30.0,
         "shotPreviewSeconds" => 6.0,
         "recordCountdown" => 3.0,
-        // 0 is Lucid's "adaptive" frame rate, not a fixed 30 fps.
+
         "recordFps" => 0.0,
         "contextMenuRadius" => 14.0,
         "contextMenuPillRadius" => 9.0,
@@ -808,10 +800,6 @@ macro_rules! action_row {
     };
 }
 
-/// Lucid's TYPE card, in its exact row order. The document and monospace
-/// sizes have no rows — exactly as Lucid, which adopts and applies them
-/// without exposing a slider — but their adopted values are preserved
-/// and applied (see `env_fonts`).
 pub(crate) const ENV_FONT_ROWS: &[PrefRow] = &[
     font_row!("Interface font", "fontFamily"),
     number_row!("Text size", "fontScale", 0.9, 1.5, 0.05, "x", 2),
@@ -2460,7 +2448,6 @@ pub const EXTRA_PAGES: &[&PrefPage] = &[
     &POWER_PAGE,
 ];
 
-/// Keys and metadata exposed by the extra pages, for defaults/reset/search.
 pub fn all_pages() -> Vec<&'static PrefPage> {
     EXTRA_PAGES.to_vec()
 }

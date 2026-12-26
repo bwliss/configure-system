@@ -1,5 +1,5 @@
-//! Safe, non-panicking readers and command adapters for system-info settings pages.
 // SPDX-License-Identifier: MPL-2.0
+//! Safe, non-panicking readers and command adapters for.
 
 use std::fs::File;
 use std::io::Read;
@@ -7,10 +7,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Upper bound for any single configuration/status file read.
 pub const READ_LIMIT: usize = 64 * 1024;
 
-/// Read at most [`READ_LIMIT`] bytes from `path` (regular files only).
 pub fn read_bounded(path: &Path) -> Option<String> {
     let file = File::open(path).ok()?;
     let meta = file.metadata().ok()?;
@@ -26,7 +24,6 @@ fn read_str(path: &str) -> Option<String> {
     read_bounded(Path::new(path)).map(|text| text.trim().to_owned())
 }
 
-/// A command line the shell can run on a worker thread.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandSpec {
     pub program: &'static str,
@@ -39,8 +36,6 @@ impl CommandSpec {
     }
 }
 
-/// Safe command adapter used by background pollers. Never panics; timeouts
-/// return an error and the child is killed. Output is truncated to 256 KiB.
 pub fn run_command(spec: &CommandSpec, timeout: Duration) -> Result<String, String> {
     let mut child = Command::new(spec.program)
         .args(spec.args)
@@ -85,7 +80,6 @@ pub const KIND_POWER: CommandSpec = CommandSpec::new("powerprofilesctl", &["get"
 pub const KIND_STORAGE: CommandSpec = CommandSpec::new("df", &["-Pk"]);
 pub const KIND_ENVIRONMENT: CommandSpec = CommandSpec::new("printenv", &[]);
 
-/// Normalize Lucid-style `fill: 80%` or JSON-ish text into a percent.
 pub fn parse_percent(raw: &str) -> Option<u8> {
     let trimmed = raw.trim().trim_end_matches('%');
     let trimmed =
@@ -97,7 +91,6 @@ pub fn parse_percent(raw: &str) -> Option<u8> {
     Some(value.clamp(0.0, 100.0).round() as u8)
 }
 
-/// Parse `/proc/meminfo` for used memory percentage.
 pub fn parse_mem_used_percent(text: &str) -> Option<u8> {
     let mut total = None;
     let mut available = None;
@@ -117,7 +110,6 @@ pub fn parse_mem_used_percent(text: &str) -> Option<u8> {
     Some(((total - available) as f64 / total as f64 * 100.0).round() as u8)
 }
 
-/// Parse `/proc/loadavg`.
 pub fn parse_loadavg(text: &str) -> (String, String, String) {
     let mut parts = text.split_whitespace();
     let one = parts.next().unwrap_or("0.00").to_owned();
@@ -126,7 +118,6 @@ pub fn parse_loadavg(text: &str) -> (String, String, String) {
     (one, five, fifteen)
 }
 
-/// Parse `/proc/uptime` seconds into `Xd Yh Zm`.
 pub fn format_uptime(seconds: f32) -> String {
     if !seconds.is_finite() || seconds < 0.0 {
         return "unknown".to_owned();
@@ -144,7 +135,6 @@ pub fn format_uptime(seconds: f32) -> String {
     }
 }
 
-/// Parse `KEY="value"` lines from os-release / env files.
 pub fn parse_key_value(text: &str, key: &str) -> Option<String> {
     for line in text.lines() {
         let line = line.trim();
@@ -168,7 +158,6 @@ pub fn parse_key_value(text: &str, key: &str) -> Option<String> {
     None
 }
 
-/// One account entry from `/etc/passwd` or `getent passwd`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountEntry {
     pub name: String,
@@ -205,12 +194,10 @@ pub fn parse_passwd(text: &str) -> Vec<AccountEntry> {
     out
 }
 
-/// Parse `/etc/os-release` pretty name.
 pub fn parse_os_name(text: &str) -> Option<String> {
     parse_key_value(text, "PRETTY_NAME").or_else(|| parse_key_value(text, "NAME"))
 }
 
-/// Parse CPU model name from `/proc/cpuinfo`.
 pub fn parse_cpu_model(text: &str) -> Option<String> {
     text.lines()
         .find(|line| line.trim_start().starts_with("model name"))
@@ -219,7 +206,6 @@ pub fn parse_cpu_model(text: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-/// Parse `/proc/asound/cards` into concise descriptions.
 pub fn parse_asound_cards(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -242,7 +228,6 @@ pub fn parse_asound_cards(text: &str) -> Vec<String> {
     out
 }
 
-/// Parse `df -Pk` output into `(filesystem, used_percent)` for real mounts.
 pub fn parse_df_usage(text: &str) -> Vec<(String, u8)> {
     let mut out = Vec::new();
     for line in text.lines().skip(1).take(128) {
@@ -261,7 +246,6 @@ pub fn parse_df_usage(text: &str) -> Vec<(String, u8)> {
     out
 }
 
-/// Parse `nmcli -t general status` into a readable status.
 pub fn parse_nmcli_status(text: &str) -> Option<String> {
     let text = text.trim();
     if text.is_empty() {
@@ -437,8 +421,6 @@ fn uptime_line() -> Option<String> {
     Some(format!("Uptime {}", format_uptime(secs)))
 }
 
-/// System information cards for a settings page slug. Reads only small,
-/// bounded proc/sys files; never spawns commands or panics.
 pub fn info_cards(slug: &str) -> Vec<(String, String)> {
     let mut cards = Vec::new();
     match slug {
@@ -733,7 +715,6 @@ pub fn info_cards(slug: &str) -> Vec<(String, String)> {
     cards
 }
 
-/// Parse an INI value for `key` (ignoring comments and trimming quotes).
 pub fn parse_ini_value(raw: &str, key: &str) -> Option<String> {
     for line in raw.lines() {
         let trimmed = line.trim();
@@ -757,7 +738,6 @@ pub fn parse_ini_value(raw: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Normalize a cursor theme name, ignoring blank or generic placeholder values.
 fn clean_cursor_theme(raw: &str) -> Option<String> {
     let trimmed = raw.trim().trim_matches('\'').trim_matches('"').trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
@@ -767,7 +747,6 @@ fn clean_cursor_theme(raw: &str) -> Option<String> {
     }
 }
 
-/// Detect the active cursor theme without assuming a specific theme name.
 pub fn detect_cursor_theme() -> String {
     for var in ["XCURSOR_THEME", "HYPRCURSOR_THEME"] {
         if let Ok(value) = std::env::var(var) {
@@ -827,7 +806,6 @@ pub fn detect_cursor_theme() -> String {
     "Not set".to_owned()
 }
 
-/// Parse newline/comma separated window classes reported by the compositor.
 pub fn parse_window_classes(raw: &str) -> Vec<String> {
     let mut out: Vec<String> = raw
         .split(|ch: char| ch == ',' || ch == '\n' || ch == '\r')
@@ -841,8 +819,6 @@ pub fn parse_window_classes(raw: &str) -> Vec<String> {
     out
 }
 
-/// Open window classes published in the environment by the compositor bridge.
-/// The shell's own windows and duplicates are filtered out by the caller.
 pub fn open_window_classes() -> Vec<String> {
     let raw = std::env::var("BWLISS_OPEN_WINDOW_CLASSES")
         .or_else(|_| std::env::var("KITWM_OPEN_WINDOW_CLASSES"))
