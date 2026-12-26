@@ -1851,6 +1851,41 @@ const BAR_WORKSPACE_ROWS: &[PrefRow] = &[
     },
 ];
 
+pub const WEATHER_CITY_OPTIONS: &[PrefChoice] = &[
+    PrefChoice { value: "poznan", label: "Poznań, Poland" },
+    PrefChoice { value: "warsaw", label: "Warsaw, Poland" },
+    PrefChoice { value: "london", label: "London, UK" },
+    PrefChoice { value: "berlin", label: "Berlin, Germany" },
+    PrefChoice { value: "paris", label: "Paris, France" },
+    PrefChoice { value: "amsterdam", label: "Amsterdam, Netherlands" },
+    PrefChoice { value: "stockholm", label: "Stockholm, Sweden" },
+    PrefChoice { value: "new_york", label: "New York, USA" },
+    PrefChoice { value: "san_francisco", label: "San Francisco, USA" },
+    PrefChoice { value: "toronto", label: "Toronto, Canada" },
+    PrefChoice { value: "tokyo", label: "Tokyo, Japan" },
+    PrefChoice { value: "sydney", label: "Sydney, Australia" },
+    PrefChoice { value: "sao_paulo", label: "São Paulo, Brazil" },
+];
+
+pub fn weather_city_coords(value: &str) -> Option<(f64, f64, &'static str)> {
+    Some(match value {
+        "poznan" => (52.4083, 16.9336, "Poznań, Poland"),
+        "warsaw" => (52.2297, 21.0122, "Warsaw, Poland"),
+        "london" => (51.5072, -0.1276, "London, UK"),
+        "berlin" => (52.5200, 13.4050, "Berlin, Germany"),
+        "paris" => (48.8566, 2.3522, "Paris, France"),
+        "amsterdam" => (52.3676, 4.9041, "Amsterdam, Netherlands"),
+        "stockholm" => (59.3293, 18.0686, "Stockholm, Sweden"),
+        "new_york" => (40.7128, -74.0060, "New York, USA"),
+        "san_francisco" => (37.7749, -122.4194, "San Francisco, USA"),
+        "toronto" => (43.6532, -79.3832, "Toronto, Canada"),
+        "tokyo" => (35.6762, 139.6503, "Tokyo, Japan"),
+        "sydney" => (-33.8688, 151.2093, "Sydney, Australia"),
+        "sao_paulo" => (-23.5505, -46.6333, "São Paulo, Brazil"),
+        _ => return None,
+    })
+}
+
 const BAR_CLOCK_ROWS: &[PrefRow] = &[
     PrefRow {
         title: "Clock style",

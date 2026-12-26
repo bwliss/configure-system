@@ -176,6 +176,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
         | "inputDisableWhileTyping" => false,
         "keybindsSuperLauncher" | "compositorGenieEnabled" | "compositorBlurNoiseMono" => true,
         "wallpaperBentoPrev" => true,
+        "gpsEnabled" => false,
         _ => return None,
     })
 }
@@ -208,6 +209,7 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "recordFps" => "0",
         "titlebarPosition" => "top",
         "timeZone" => "auto",
+        "weatherCity" => "poznan",
         "windowLayout" => "dwindle",
         // Lucid Prefs.qml defaults for the immersive wallpaper picker
         // (Settings -> Theme -> Wallpaper picker). A saved preference wins.
@@ -2228,6 +2230,21 @@ const DATETIME_LOCATION_ROWS: &[PrefRow] = &[
             label: "Choose time zone…",
         },
         gate: None,
+    },
+    PrefRow {
+        title: "Automatic weather location",
+        description: "",
+        control: PrefControl::Toggle { key: "gpsEnabled" },
+        gate: None,
+    },
+    PrefRow {
+        title: "Weather city",
+        description: "",
+        control: PrefControl::Dropdown {
+            key: "weatherCity",
+            options: super::WEATHER_CITY_OPTIONS,
+        },
+        gate: Some(PrefGate::Off { key: "gpsEnabled" }),
     },
 ];
 
