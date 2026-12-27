@@ -9,10 +9,7 @@
     </picture>
   </a>
   <a href="https://github.com/bwliss/configure-system/actions/workflows/ci.yml">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/CI-GitHub%20Actions.svg?variant=secondary&size=sm&mode=dark&logo=githubactions">
-      <img alt="CI" src="https://shieldcn.dev/badge/CI-GitHub%20Actions.svg?variant=secondary&size=sm&mode=light&logo=githubactions">
-    </picture>
+    <img alt="GitHub Actions CI" src="https://github.com/bwliss/configure-system/actions/workflows/ci.yml/badge.svg?branch=main">
   </a>
   <a href="LICENSE">
     <picture>
@@ -31,7 +28,3 @@ configure-system --set barStyle island
 ```
 
 Build from the [Bwliss workspace](https://github.com/bwliss/bwliss) with `cargo build --locked -p configure-system`. Rendering a page preview requires hardware Vulkan.
-
-for inquiries, contact hello@buwryy.net
-
-<p align="center">made with ♡ by <a href="https://github.com/buwryme">buwryme</a></p>
