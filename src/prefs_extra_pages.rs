@@ -189,7 +189,7 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "wallTransType" => "fade",
         "matugenScheme" => "scheme-tonal-spot",
         "dockMultiClick" => "previews",
-        "envIconTheme" => "MacTahoe-dark",
+        "envIconTheme" => "Bwliss-MacTahoe-dark",
         "envCursorTheme" => "",
         "palettePreset" => "matugen",
         "envAppFont" => "",
