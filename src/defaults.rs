@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 pub const DEFAULT_PREFERENCES_JSON: &str =
     include_str!("../assets/defaults/preferences.json");
 pub const DEFAULT_KIT_CONFIG_PY: &str = include_str!("../assets/defaults/kit-config.py");
+pub const DEFAULT_FILES_MIME: &str = "inode/directory";
+pub const DEFAULT_FILES_DESKTOP: &str = "bwliss-files.desktop";
 
 pub fn xdg_config_home() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
@@ -26,6 +28,60 @@ pub fn default_bwliss_prefs_path() -> Option<PathBuf> {
 
 pub fn default_kit_config_path() -> Option<PathBuf> {
     xdg_config_home().map(|dir| dir.join("kit").join("config.py"))
+}
+
+pub fn default_mimeapps_path() -> Option<PathBuf> {
+    xdg_config_home().map(|dir| dir.join("mimeapps.list"))
+}
+
+pub fn ensure_files_mimeapps_entry(path: &Path, overwrite: bool) -> io::Result<bool> {
+    let existing = fs::read_to_string(path).unwrap_or_default();
+    let mut lines: Vec<String> = existing.lines().map(str::to_owned).collect();
+    let entry = format!("{DEFAULT_FILES_MIME}={DEFAULT_FILES_DESKTOP};");
+    let mut current_section = "";
+    let mut default_section_at = None;
+    let mut key_at = None;
+    for (index, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            current_section = trimmed;
+            if trimmed == "[Default Applications]" {
+                default_section_at = Some(index);
+            }
+            continue;
+        }
+        if current_section == "[Default Applications]" {
+            if let Some((key, _)) = trimmed.split_once('=') {
+                if key.trim() == DEFAULT_FILES_MIME {
+                    key_at = Some(index);
+                    break;
+                }
+            }
+        }
+    }
+    match key_at {
+        Some(_) if !overwrite => return Ok(false),
+        Some(index) if lines[index].trim() == entry => return Ok(false),
+        Some(index) => lines[index] = entry,
+        None => {
+            if let Some(index) = default_section_at {
+                lines.insert(index + 1, entry);
+            } else {
+                if !lines.is_empty() && !lines.last().is_some_and(String::is_empty) {
+                    lines.push(String::new());
+                }
+                lines.push("[Default Applications]".to_owned());
+                lines.push(entry);
+            }
+        }
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut updated = lines.join("\n");
+    updated.push('\n');
+    write_atomic(path, updated.as_bytes())?;
+    Ok(true)
 }
 
 pub fn bundled_wallpaper_dirs() -> Vec<PathBuf> {
@@ -88,6 +144,7 @@ pub fn expand_tilde(input: &str) -> PathBuf {
 pub struct EnsureResult {
     pub wrote_prefs: bool,
     pub wrote_kit_config: bool,
+    pub wrote_mimeapps: bool,
     pub prefs_path: Option<PathBuf>,
     pub kit_config_path: Option<PathBuf>,
 }
@@ -113,6 +170,9 @@ pub fn ensure_default_configs(overwrite: bool) -> io::Result<EnsureResult> {
             out.wrote_kit_config = true;
         }
         out.kit_config_path = Some(kit_path);
+    }
+    if let Some(mimeapps_path) = default_mimeapps_path() {
+        out.wrote_mimeapps = ensure_files_mimeapps_entry(&mimeapps_path, overwrite)?;
     }
     Ok(out)
 }
@@ -198,6 +258,37 @@ mod tests {
         assert_eq!(val["genieFoldMs"], 420.0);
         assert_eq!(val["genieUnfoldMs"], 340.0);
         assert!(val["wallpaperFolder"].is_string());
+    }
+
+    #[test]
+    fn files_mimeapps_default_is_installed_without_overwriting_user_choice() {
+        let root = std::env::temp_dir().join(format!(
+            "bwliss-defaults-mimeapps-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let path = root.join("mimeapps.list");
+        assert!(ensure_files_mimeapps_entry(&path, false).unwrap());
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[Default Applications]\n"));
+        assert!(text.contains("inode/directory=bwliss-files.desktop;\n"));
+        assert!(!ensure_files_mimeapps_entry(&path, false).unwrap());
+
+        fs::write(
+            &path,
+            "[Default Applications]\ntext/plain=editor.desktop;\ninode/directory=other.desktop;\n",
+        )
+        .unwrap();
+        assert!(!ensure_files_mimeapps_entry(&path, false).unwrap());
+        let kept = fs::read_to_string(&path).unwrap();
+        assert!(kept.contains("inode/directory=other.desktop;"));
+        assert!(kept.contains("text/plain=editor.desktop;"));
+        assert!(ensure_files_mimeapps_entry(&path, true).unwrap());
+        let replaced = fs::read_to_string(&path).unwrap();
+        assert!(replaced.contains("inode/directory=bwliss-files.desktop;"));
+        assert!(replaced.contains("text/plain=editor.desktop;"));
+        assert!(!replaced.contains("other.desktop"));
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
