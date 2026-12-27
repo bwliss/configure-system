@@ -870,6 +870,115 @@ pub fn icon_themes() -> Vec<String> {
     names.into_iter().collect()
 }
 
+pub fn xkb_layouts() -> Vec<String> {
+    let mut entries = Vec::new();
+    let mut in_layout = false;
+    if let Ok(text) = std::fs::read_to_string("/usr/share/X11/xkb/rules/evdev.lst") {
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('!') {
+                in_layout = trimmed == "! layout";
+                continue;
+            }
+            if !in_layout || trimmed.is_empty() {
+                continue;
+            }
+            if let Some((code, desc)) = trimmed.split_once(char::is_whitespace) {
+                let code = code.trim();
+                let desc = desc.trim();
+                if !code.is_empty() && !desc.is_empty() {
+                    entries.push(format!("{code} — {desc}"));
+                }
+            }
+        }
+    }
+    if entries.is_empty() {
+        for (code, desc) in [
+            ("us", "English (US)"),
+            ("gb", "English (UK)"),
+            ("de", "German"),
+            ("fr", "French"),
+            ("es", "Spanish"),
+            ("it", "Italian"),
+            ("pt", "Portuguese"),
+            ("nl", "Dutch"),
+            ("pl", "Polish"),
+            ("ru", "Russian"),
+            ("ua", "Ukrainian"),
+            ("tr", "Turkish"),
+            ("se", "Swedish"),
+            ("no", "Norwegian"),
+            ("dk", "Danish"),
+            ("fi", "Finnish"),
+            ("cz", "Czech"),
+            ("jp", "Japanese"),
+            ("kr", "Korean"),
+            ("br", "Portuguese (Brazil)"),
+        ] {
+            entries.push(format!("{code} — {desc}"));
+        }
+    }
+    entries.sort_by(|a, b| a.to_ascii_lowercase().cmp(&b.to_ascii_lowercase()));
+    entries
+}
+
+pub fn parse_xkb_layout_code(entry: &str) -> String {
+    entry
+        .split('—')
+        .next()
+        .unwrap_or(entry)
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase()
+}
+
+pub fn normalize_xkb_layouts(raw: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for part in raw.split(',') {
+        let code = parse_xkb_layout_code(part);
+        if !code.is_empty() && !out.iter().any(|existing: &String| existing == &code) {
+            out.push(code);
+        }
+    }
+    if out.is_empty() {
+        out.push("us".to_owned());
+    }
+    out
+}
+
+pub fn extract_xkb_grp_option(options: &str) -> Option<String> {
+    options
+        .split(',')
+        .map(str::trim)
+        .find(|opt| opt.starts_with("grp:"))
+        .map(str::to_owned)
+}
+
+pub fn strip_xkb_grp_options(options: &str) -> String {
+    options
+        .split(',')
+        .map(str::trim)
+        .filter(|opt| !opt.is_empty() && !opt.starts_with("grp:"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+pub fn merge_xkb_grp_option(existing_non_grp: &str, grp: &str) -> String {
+    let mut parts: Vec<String> = existing_non_grp
+        .split(',')
+        .map(str::trim)
+        .filter(|opt| !opt.is_empty() && !opt.starts_with("grp:"))
+        .map(str::to_owned)
+        .collect();
+    let grp = grp.trim();
+    if !grp.is_empty() {
+        parts.push(grp.to_owned());
+    }
+    parts.join(",")
+}
+
 pub fn pref_dropdown_options_for_key(key: &str) -> Option<&'static [PrefChoice]> {
     for page in PAGES {
         for section in page.sections {

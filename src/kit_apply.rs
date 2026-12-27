@@ -902,6 +902,23 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
         "inputNumlock",
         kit_bool("input.numlock_by_default").or_else(|| hypr_bool("input.numlock_by_default")),
     );
+    insert_opt_str(
+        extra,
+        "inputKbLayouts",
+        kit.get("input.xkb_layout")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    );
+    if let Some(opts) = kit.get("input.xkb_options").and_then(Value::as_str) {
+        if let Some(grp) = crate::prefs_schema::extract_xkb_grp_option(opts) {
+            insert_opt_str(extra, "inputKbSwitchBind", Some(grp.as_str()));
+        }
+        let non_grp = crate::prefs_schema::strip_xkb_grp_options(opts);
+        if !non_grp.is_empty() {
+            extra.insert("inputKbOptionsExtra".to_owned(), Value::String(non_grp));
+        }
+    }
     insert_opt_num(
         extra,
         "inputSensitivity",
@@ -1066,6 +1083,8 @@ fn is_kit_managed_key(key: &str) -> bool {
                 | "inputRepeatRate"
                 | "inputRepeatDelay"
                 | "inputNumlock"
+                | "inputKbLayouts"
+                | "inputKbSwitchBind"
                 | "inputSensitivity"
                 | "inputNaturalScroll"
                 | "inputLeftHanded"
@@ -1461,6 +1480,17 @@ pub fn render_overrides(
     }
     if let Some(value) = extra_bool(extra, "inputNumlock") {
         input.push(("numlock_by_default".into(), Value::Bool(value)));
+    }
+    if let Some(raw_layouts) = extra_string(extra, "inputKbLayouts") {
+        let layouts = crate::prefs_schema::normalize_xkb_layouts(&raw_layouts).join(",");
+        input.push(("xkb_layout".into(), Value::String(layouts)));
+    }
+    if extra.contains_key("inputKbSwitchBind") || extra.contains_key("inputKbOptionsExtra") {
+        let grp = extra_string(extra, "inputKbSwitchBind")
+            .unwrap_or("grp:alt_shift_toggle");
+        let non_grp = extra_string(extra, "inputKbOptionsExtra").unwrap_or_default();
+        let merged = crate::prefs_schema::merge_xkb_grp_option(&non_grp, &grp);
+        input.push(("xkb_options".into(), Value::String(merged)));
     }
     if let Some(value) = extra_number(extra, "inputSensitivity") {
         input.push((

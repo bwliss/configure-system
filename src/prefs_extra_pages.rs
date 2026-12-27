@@ -191,6 +191,9 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "dockMultiClick" => "previews",
         "envIconTheme" => "Bwliss-MacTahoe-dark",
         "envCursorTheme" => "",
+        "inputKbLayouts" => "us",
+        "inputKbLayoutAdd" => "",
+        "inputKbSwitchBind" => "grp:alt_shift_toggle",
         "palettePreset" => "matugen",
         "envAppFont" => "",
 
@@ -1834,7 +1837,48 @@ pub static KEYBINDS_PAGE: PrefPage = PrefPage {
     sections: &[PrefSection::list("KEYBINDS", KEYBINDS_ROWS)],
 };
 
+const INPUT_KB_SWITCH_OPTIONS: &[PrefChoice] = &[
+    PrefChoice { value: "grp:alt_shift_toggle", label: "Shift + Alt" },
+    PrefChoice { value: "grp:ctrl_shift_toggle", label: "Ctrl + Shift" },
+    PrefChoice { value: "grp:win_space_toggle", label: "Super + Space" },
+    PrefChoice { value: "grp:caps_toggle", label: "Caps Lock" },
+    PrefChoice { value: "grp:alt_caps_toggle", label: "Alt + Caps Lock" },
+    PrefChoice { value: "grp:lalt_lshift_toggle", label: "Left Alt + Left Shift" },
+    PrefChoice { value: "grp:lctrl_lshift_toggle", label: "Left Ctrl + Left Shift" },
+    PrefChoice { value: "grp:lctrl_lalt_toggle", label: "Left Ctrl + Left Alt" },
+    PrefChoice { value: "grp:rctrl_toggle", label: "Right Ctrl" },
+    PrefChoice { value: "grp:ralt_toggle", label: "Right Alt" },
+    PrefChoice { value: "grp:alts_toggle", label: "Both Alts" },
+    PrefChoice { value: "grp:shifts_toggle", label: "Both Shifts" },
+    PrefChoice { value: "", label: "None" },
+];
+
 const INPUT_KEYBOARD_ROWS: &[PrefRow] = &[
+    PrefRow {
+        title: "Add keyboard layout",
+        description: "",
+        control: PrefControl::FontChoice {
+            key: "inputKbLayoutAdd",
+        },
+        gate: None,
+    },
+    PrefRow {
+        title: "Active layouts",
+        description: "",
+        control: PrefControl::FontChoice {
+            key: "inputKbLayouts",
+        },
+        gate: None,
+    },
+    PrefRow {
+        title: "Layout switch shortcut",
+        description: "",
+        control: PrefControl::Dropdown {
+            key: "inputKbSwitchBind",
+            options: INPUT_KB_SWITCH_OPTIONS,
+        },
+        gate: None,
+    },
     number_row!("Key repeat speed", "inputRepeatRate", 10.0, 80.0, 1.0, " /s", 0),
     number_row!(
         "Key repeat delay",

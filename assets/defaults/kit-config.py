@@ -46,6 +46,7 @@ kit.layer_rule(namespace="bwliss-osd", layer="overlay", blur=True)
 kit.cursor(theme="aosp-cursors", size=24)
 kit.input(
     numlock_by_default=True,
+    xkb_options="grp:alt_shift_toggle",
     cursor_accel_enabled=False,
     cursor_accel_speed=0.0,
     natural_scroll=False,
