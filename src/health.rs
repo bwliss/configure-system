@@ -276,14 +276,14 @@ pub fn run_all_checks(extra: &Map<String, Value>) -> Vec<HealthCheck> {
         }
     });
 
-    let files_icon = find_icon("bwliss-files.svg").is_some();
-    let settings_icon = find_icon("configure-system.svg").is_some();
+    let files_icon = find_icon("net.buwryy.bwliss-files.svg").is_some();
+    let settings_icon = find_icon("net.buwryy.configure-system.svg").is_some();
     out.push(if files_icon && settings_icon {
         HealthCheck {
             id: "icons",
             category: "Fonts & Icons",
             title: "App icons",
-            detail: "bwliss-files.svg and configure-system.svg are installed.".into(),
+            detail: "net.buwryy.bwliss-files.svg and net.buwryy.configure-system.svg are installed.".into(),
             status: HealthStatus::Ok,
             fix: None,
         }

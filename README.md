@@ -1,3 +1,4 @@
+<p align="center"><img src="docs/assets/net.buwryy.configure-system.svg" width="128" alt=""></p>
 <h1 align="center">Configure System</h1>
 <p align="center">Settings for Bwliss and KitWM.</p>
 
