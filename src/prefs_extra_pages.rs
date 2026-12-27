@@ -126,6 +126,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
         "launchBounce" => false,
         "launchBounceTint" => true,
         "iconTint" => true,
+        "dockIconSupersample" => true,
         "launcherIconTint" => false,
         "barIconTint" => false,
         "networkCheckConnectivity" => true,
@@ -837,6 +838,7 @@ pub(crate) const ENV_LAUNCH_ROWS: &[PrefRow] = &[PrefRow {
 
 pub(crate) const ENV_ICON_ROWS: &[PrefRow] = &[
     font_row!("Icon theme", "envIconTheme"),
+    toggle_row!("Supersample dock icons", "dockIconSupersample"),
     toggle_row!("Tint icons with accent", "iconTint"),
     PrefRow {
         title: "Tint bouncing icon",
