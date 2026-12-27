@@ -152,7 +152,7 @@
     },
     {
       "app_id": "net.buwryy.BwlissConfigureSystem",
-      "command": ["bwlissctl", "settings"],
+      "command": ["bwlissctl", "settings", "open"],
       "icon": "configure-system",
       "key": "net.buwryy.bwlissconfiguresystem",
       "name": "Configure System"
