@@ -578,6 +578,7 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
             "shotPreview",
             "shotPreviewSeconds",
             "shotSaveFile",
+            "shotAutoCopy",
             "shotRoundWindows",
             "shotLoupe",
             "unpinAllCaptures",
@@ -612,7 +613,7 @@ fn capture_page_uses_lucid_keys_values_and_defaults() {
         current_number_with(&look, &extra, "shotPreviewSeconds"),
         Some(6.0)
     );
-    for key in ["shotSaveFile", "shotRoundWindows", "shotLoupe"] {
+    for key in ["shotSaveFile", "shotAutoCopy", "shotRoundWindows", "shotLoupe"] {
         assert_eq!(current_bool_with(&look, &extra, key), Some(true), "{key}");
     }
 

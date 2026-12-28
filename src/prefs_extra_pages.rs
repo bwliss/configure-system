@@ -134,7 +134,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
         "powerDim" => true,
         "powerShowPercentage" => true,
 
-        "shotSaveFile" | "shotRoundWindows" | "shotLoupe" => true,
+        "shotSaveFile" | "shotAutoCopy" | "shotRoundWindows" | "shotLoupe" => true,
         "contextMenuStyled" | "contextMenuFollowTheme" => true,
         "idleEnabled" => true,
         "idleKeepAwake" | "idleDim" | "idleLock" | "idleScreenOff" | "idleSuspend" => false,
@@ -1803,6 +1803,7 @@ const CAPTURE_BEHAVIOUR_ROWS: &[PrefRow] = &[
         }
     ),
     toggle_row!("Save to folder", "shotSaveFile"),
+    toggle_row!("Copy to clipboard", "shotAutoCopy"),
     toggle_row!("Round window corners", "shotRoundWindows"),
     toggle_row!("Selection magnifier", "shotLoupe"),
 ];
