@@ -2336,7 +2336,6 @@ const BAR_SECTIONS: &[PrefSection] = &[
     PrefSection::list("Control centre", BAR_EDIT_CC),
     PrefSection::grid("Modules", BAR_MODULE_ROWS),
     PrefSection::list("Size & spacing", BAR_LAYOUT_ROWS),
-    PrefSection::collapsible("Outline", BAR_OUTLINE_ROWS),
 ];
 
 const BAR_MOD_VIS_START: &[PrefRow] = &[BAR_MODULE_ROWS[0]];
@@ -2593,6 +2592,7 @@ const APPEARANCE_SECTIONS: &[PrefSection] = &[
     PrefSection::list("Theme & colours", extra_pages::THEME_GALLERY_ROWS),
     PrefSection::list("Glass & blur", APPEARANCE_GLASS_ROWS),
     PrefSection::list("Size & motion", APPEARANCE_SIZE_MOTION_ROWS),
+    PrefSection::collapsible("Outlines", BAR_OUTLINE_ROWS),
     PrefSection::collapsible("Palette options", APPEARANCE_PALETTE_TUNING_ROWS),
 ];
 
