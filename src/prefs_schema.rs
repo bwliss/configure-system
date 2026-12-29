@@ -50,6 +50,10 @@ pub enum PrefControl {
         key: &'static str,
         options: &'static [PrefChoice],
     },
+    MultiChoice {
+        key: &'static str,
+        options: &'static [PrefChoice],
+    },
 
     Dropdown {
         key: &'static str,
@@ -208,6 +212,7 @@ impl PrefControl {
         match self {
             Self::Toggle { key }
             | Self::Choice { key, .. }
+            | Self::MultiChoice { key, .. }
             | Self::Dropdown { key, .. }
             | Self::FontChoice { key }
             | Self::Number { key, .. }
@@ -242,6 +247,7 @@ impl PrefControl {
                 CurrentValue::Bool(current_bool_with(look, extra, key).unwrap_or(false))
             }
             Self::Choice { key, .. }
+            | Self::MultiChoice { key, .. }
             | Self::Dropdown { key, .. }
             | Self::FontChoice { key } => {
                 CurrentValue::Choice(current_choice_with(look, extra, key).unwrap_or_default())
@@ -399,6 +405,17 @@ pub fn current_choice_with(
     if matches!(key, "recordCountdown" | "recordFps") {
         if let Some(value) = extra.get(key) {
             return numeric_choice_string(value).or_else(|| current_choice(look, key));
+        }
+    }
+    if let Some(arr) = extra.get(key).and_then(Value::as_array) {
+        let joined: Vec<&str> = arr
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !joined.is_empty() {
+            return Some(joined.join(","));
         }
     }
     if !is_look_choice_key(key) {

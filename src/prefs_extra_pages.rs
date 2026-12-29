@@ -115,7 +115,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
         "envApplyGtk" | "envApplyQt" | "envApplyHypr" => true,
         "liveWallpapers" | "wallpaperPreview" => true,
         "displayHdr" => false,
-        "usersAutoLogin" | "usersGuest" => false,
+        "usersAutoLogin" | "usersGuest" | "usersLocked" => false,
         "usersShowFullName" | "usersAvatars" => true,
         "soundEffects" => true,
         "bluetoothEnabled" => true,
@@ -156,8 +156,8 @@ pub fn default_bool(key: &str) -> Option<bool> {
         | "windowDimInactive"
         | "windowResizeOnBorder"
         | "windowAnimations"
-        | "windowFocusOnActivate" => true,
-        "windowFollowMouse" => false,
+        | "windowFocusOnActivate"
+        | "windowFollowMouse" => true,
         "startupEnabled" => true,
         "startupXdg" => true,
         "startupBackground" => false,
@@ -188,6 +188,7 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "themeId" => "matugen",
         "colorMode" => "dark",
         "wallTransType" => "fade",
+        "wallTransitions" => "material-shape,magic,fade,dissolve,ripple,peel,pixelate,stripes,wipe,grow",
         "matugenScheme" => "scheme-tonal-spot",
         "dockMultiClick" => "previews",
         "envIconTheme" => "Bwliss-MacTahoe-dark",
@@ -226,6 +227,9 @@ pub fn default_choice(key: &str) -> Option<&'static str> {
         "wallpaperBentoHero" => "medium",
         "desktopDropAction" => "copy",
         "freezeMode" => "fullscreen",
+        "usersAccountType" => "standard",
+        "usersLoginShell" => "/usr/bin/bash",
+        "usersPasswordMode" => "regular",
         _ => return None,
     })
 }
@@ -278,6 +282,7 @@ pub fn default_number(key: &str) -> Option<f32> {
         "workspaceCount" => 10.0,
         "workspaceTransitionPct" => 100.0,
         "workspaceTransitionMs" => 400.0,
+        "wallTransAngle" => 30.0,
         "compositorBlurPasses" => 3.0,
         "compositorBlurRadius" => 4.0,
         "compositorBlurNoise" => 0.0,
@@ -323,28 +328,46 @@ pub(crate) const THEME_WALLPAPER_ROWS: &[PrefRow] = &[
         gate: None,
     },
     toggle_row!("Live wallpapers", "liveWallpapers"),
-    choice_row!(
-        "Transition effect",
-        "wallTransType",
-        &[
-            PrefChoice {
-                value: "fade",
-                label: "Fade"
-            },
-            PrefChoice {
-                value: "wipe",
-                label: "Wipe"
-            },
-            PrefChoice {
-                value: "slide",
-                label: "Slide"
-            },
-            PrefChoice {
-                value: "zoom",
-                label: "Zoom"
-            },
-        ]
-    ),
+    PrefRow {
+        title: "Transitions",
+        description: "",
+        control: PrefControl::MultiChoice {
+            key: "wallTransitions",
+            options: &[
+                PrefChoice { value: "fade", label: "Fade" },
+                PrefChoice { value: "left", label: "Left" },
+                PrefChoice { value: "right", label: "Right" },
+                PrefChoice { value: "top", label: "Top" },
+                PrefChoice { value: "bottom", label: "Bottom" },
+                PrefChoice { value: "wipe", label: "Wipe" },
+                PrefChoice { value: "wave", label: "Wave" },
+                PrefChoice { value: "grow", label: "Grow" },
+                PrefChoice { value: "center", label: "Circle" },
+                PrefChoice { value: "outer", label: "Outer" },
+                PrefChoice { value: "circle-pit", label: "Circle pit" },
+                PrefChoice { value: "material-shape", label: "M3 shape" },
+                PrefChoice { value: "magic", label: "Magic" },
+                PrefChoice { value: "doom", label: "Doom melt" },
+                PrefChoice { value: "peel", label: "Peel" },
+                PrefChoice { value: "pixelate", label: "Pixelate" },
+                PrefChoice { value: "stripes", label: "Stripes" },
+                PrefChoice { value: "crt", label: "CRT" },
+                PrefChoice { value: "dissolve", label: "Dissolve" },
+                PrefChoice { value: "glitch", label: "Glitch" },
+                PrefChoice { value: "ripple", label: "Ripple" },
+                PrefChoice { value: "shatter", label: "Shatter" },
+                PrefChoice { value: "blinds", label: "Blinds" },
+                PrefChoice { value: "checker", label: "Checker" },
+                PrefChoice { value: "swirl", label: "Swirl" },
+                PrefChoice { value: "diamond", label: "Diamond" },
+                PrefChoice { value: "zoom-blur", label: "Zoom blur" },
+                PrefChoice { value: "kaleidoscope", label: "Kaleido" },
+                PrefChoice { value: "iris-blur", label: "Iris blur" },
+                PrefChoice { value: "none", label: "None" },
+            ],
+        },
+        gate: None,
+    },
     number_row!(
         "Transition duration",
         "wallTransDuration",
@@ -353,6 +376,15 @@ pub(crate) const THEME_WALLPAPER_ROWS: &[PrefRow] = &[
         0.1,
         " s",
         1
+    ),
+    number_row!(
+        "Wipe angle",
+        "wallTransAngle",
+        0.0,
+        360.0,
+        5.0,
+        "°",
+        0
     ),
     toggle_row!("Show previews", "wallpaperPreview"),
 ];
@@ -1970,13 +2002,84 @@ const USER_ROWS: &[PrefRow] = &[
     toggle_row!("Guest session", "usersGuest"),
 ];
 
+const USER_PROFILE_ROWS: &[PrefRow] = &[
+    action_row!("Profile picture", "usersPickAvatar", "Choose"),
+    action_row!("Remove profile picture", "usersClearAvatar", "Remove"),
+    action_row!("Edit profile", "usersEditProfile", "Edit"),
+];
+
+const USER_ACCOUNT_ROWS: &[PrefRow] = &[
+    choice_row!(
+        "Account type",
+        "usersAccountType",
+        &[
+            PrefChoice {
+                value: "standard",
+                label: "Standard",
+            },
+            PrefChoice {
+                value: "admin",
+                label: "Administrator",
+            },
+        ]
+    ),
+    choice_row!(
+        "Login shell",
+        "usersLoginShell",
+        &[
+            PrefChoice {
+                value: "/usr/bin/bash",
+                label: "bash",
+            },
+            PrefChoice {
+                value: "/usr/bin/zsh",
+                label: "zsh",
+            },
+            PrefChoice {
+                value: "/usr/bin/fish",
+                label: "fish",
+            },
+            PrefChoice {
+                value: "/usr/bin/sh",
+                label: "sh",
+            },
+        ]
+    ),
+    choice_row!(
+        "Password mode",
+        "usersPasswordMode",
+        &[
+            PrefChoice {
+                value: "regular",
+                label: "Regular",
+            },
+            PrefChoice {
+                value: "set_at_login",
+                label: "Set at login",
+            },
+            PrefChoice {
+                value: "none",
+                label: "None",
+            },
+        ]
+    ),
+    toggle_row!("Lock account", "usersLocked"),
+    action_row!("Change password", "usersChangePassword", "Change"),
+    action_row!("Add account", "usersAddAccount", "Add"),
+    action_row!("Remove account", "usersDeleteAccount", "Remove"),
+];
+
 pub static USERS_PAGE: PrefPage = PrefPage {
     slug: "users",
     title: "Users & Accounts",
     blurb: "Accounts, avatars and login options.",
     group: "ACCOUNT",
     icon: "account_circle",
-    sections: &[PrefSection::list("Login options", USER_ROWS)],
+    sections: &[
+        PrefSection::list("Login options", USER_ROWS),
+        PrefSection::list("Profile", USER_PROFILE_ROWS),
+        PrefSection::list("Account & security", USER_ACCOUNT_ROWS),
+    ],
 };
 
 const AUDIO_ROWS: &[PrefRow] = &[

@@ -22,6 +22,10 @@ usage:
   configure-system --set <key> <value>
   configure-system --reset <key>
   configure-system --render <page> --out <file.png>
+  configure-system --users
+  configure-system --user-set <uid> <json|->
+  configure-system --user-create <json|->
+  configure-system --user-delete <uid> [--remove-files]
   configure-system --version";
 
 fn truncate_to_width(text: &str, size: f32, max_width: f32) -> String {
@@ -108,6 +112,9 @@ fn collect_sections(page: &configure_system::prefs_schema::PrefPage) -> Vec<Prev
                         .find(|c| c.value == current)
                         .map(|c| c.label.to_owned())
                         .unwrap_or(current)
+                }
+                configure_system::prefs_schema::PrefControl::MultiChoice { .. } => {
+                    row.control.current_with(&look, &prefs.extra).as_choice()
                 }
                 configure_system::prefs_schema::PrefControl::Number {
                     key: "glassAmount", ..
@@ -388,6 +395,59 @@ fn run() -> Result<(), String> {
             }
             let out = out.ok_or("--render needs --out FILE")?;
             cmd_render(slug, &out)
+        }
+        Some("--users") => {
+            let snap = configure_system::users::snapshot()?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&snap).map_err(|err| err.to_string())?
+            );
+            Ok(())
+        }
+        Some("--user-set") => {
+            let uid = args
+                .get(1)
+                .ok_or("--user-set needs <uid>")?
+                .parse::<u32>()
+                .map_err(|_| "invalid uid".to_owned())?;
+            let raw = match args.get(2).map(String::as_str) {
+                Some("-") | None => {
+                    let mut buf = String::new();
+                    std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)
+                        .map_err(|err| err.to_string())?;
+                    buf
+                }
+                Some(s) => s.to_owned(),
+            };
+            let patch: configure_system::users::UserPatch =
+                serde_json::from_str(&raw).map_err(|err| format!("invalid patch JSON: {err}"))?;
+            configure_system::users::apply_user_patch(uid, &patch)?;
+            Ok(())
+        }
+        Some("--user-create") => {
+            let raw = match args.get(1).map(String::as_str) {
+                Some("-") | None => {
+                    let mut buf = String::new();
+                    std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)
+                        .map_err(|err| err.to_string())?;
+                    buf
+                }
+                Some(s) => s.to_owned(),
+            };
+            let spec: configure_system::users::CreateUserSpec =
+                serde_json::from_str(&raw).map_err(|err| format!("invalid user JSON: {err}"))?;
+            configure_system::users::create_user(&spec)?;
+            Ok(())
+        }
+        Some("--user-delete") => {
+            let uid = args
+                .get(1)
+                .ok_or("--user-delete needs <uid>")?
+                .parse::<u32>()
+                .map_err(|_| "invalid uid".to_owned())?;
+            let remove_files = args.iter().any(|a| a == "--remove-files");
+            configure_system::users::delete_user(uid, remove_files)?;
+            Ok(())
         }
         Some(other) => Err(format!("unknown argument `{other}` (try --help)")),
     }

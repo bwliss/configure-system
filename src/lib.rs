@@ -11,6 +11,7 @@ pub mod look;
 pub mod matugen;
 pub mod preferences;
 pub mod prefs_schema;
+pub mod users;
 
 pub use look::{LookConfig, LucidPrefs};
 
@@ -88,6 +89,25 @@ pub fn set_value(key: &str, value: Value) -> Result<(), String> {
             serde_json::Number::from_f64(number)
                 .map(Value::Number)
                 .ok_or_else(|| format!("invalid number for {key}"))?
+        }
+        Some(PrefControl::MultiChoice { .. }) => {
+            let items: Vec<Value> = if let Some(arr) = value.as_array() {
+                arr.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| Value::String(s.to_owned()))
+                    .collect()
+            } else if let Some(raw) = value.as_str() {
+                raw.split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| Value::String(s.to_owned()))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            Value::Array(items)
         }
         Some(
             PrefControl::Choice { .. }

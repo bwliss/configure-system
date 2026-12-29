@@ -467,8 +467,64 @@ pub fn generate_for_wallpaper(
         let _ = fs::write(cache.join("current_wallpaper"), wallpaper.to_string_lossy().as_bytes());
         let _ = fs::write(cache.join("current_mode"), effective_mode);
         let _ = fs::write(cache.join("current_theme"), "matugen");
+        sync_greeter_state(&cache, wallpaper, effective_mode);
     }
     Ok(())
+}
+
+/// Mirror the active wallpaper, Material palette, and look prefs for bwliss-greeter.
+pub fn sync_greeter_state(cache: &Path, wallpaper: &Path, mode: &str) {
+    let palette: serde_json::Value = fs::read(cache.join("matugen.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let prefs: serde_json::Value = config_home()
+        .and_then(|c| fs::read(c.join("bwliss/preferences.json")).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let payload = serde_json::json!({
+        "wallpaper": wallpaper.to_string_lossy(),
+        "colorMode": mode,
+        "palette": palette,
+        "uiScale": prefs.get("uiScale"),
+        "typeScale": prefs.get("typeScale"),
+        "motionScale": prefs.get("motionScale"),
+        "cornerScale": prefs.get("cornerScale"),
+        "glassAmount": prefs.get("glassAmount"),
+        "compositorBlurRadius": prefs.get("compositorBlurRadius"),
+        "compositorBlurPasses": prefs.get("compositorBlurPasses"),
+        "matugenContrast": prefs.get("matugenContrast"),
+        "accentPunch": prefs.get("accentPunch"),
+        "surfaceDarkness": prefs.get("surfaceDarkness"),
+        "surfaceTint": prefs.get("surfaceTint"),
+        "clock24h": prefs.get("clock24h"),
+        "cursorTheme": prefs.get("envCursorTheme"),
+        "cursorSize": prefs.get("cursorSize"),
+    });
+    let sys_dir = Path::new("/var/lib/bwliss-greeter");
+    let sys_wallpaper = sys_dir.join("wallpaper");
+    let mut sys_payload = payload;
+    if sys_dir.is_dir() && fs::copy(wallpaper, &sys_wallpaper).is_ok() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&sys_wallpaper, fs::Permissions::from_mode(0o644));
+        }
+        sys_payload["wallpaper"] = serde_json::json!(sys_wallpaper.to_string_lossy());
+    }
+    let Ok(bytes) = serde_json::to_vec_pretty(&sys_payload) else {
+        return;
+    };
+    let _ = fs::write(cache.join("greeter-sync.json"), &bytes);
+    if sys_dir.is_dir() {
+        let out = sys_dir.join("sync.json");
+        let _ = fs::write(&out, &bytes);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&out, fs::Permissions::from_mode(0o644));
+        }
+    }
 }
 
 pub fn extract_source_swatches(
