@@ -11,6 +11,7 @@ fn controls_round_trip_current_look_values() {
                         assert!(current_bool(&look, key).is_some(), "{key}");
                     }
                     PrefControl::Choice { key, .. }
+                    | PrefControl::MultiChoice { key, .. }
                     | PrefControl::Dropdown { key, .. }
                     | PrefControl::FontChoice { key } => {
                         assert!(current_choice(&look, key).is_some(), "{key}");

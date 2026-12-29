@@ -71,6 +71,7 @@ pub struct LucidPrefs {
     pub surface_darkness: f32,
     pub surface_tint: f32,
     pub motion_scale: f32,
+    pub animation_style: String,
     pub jelly_motion: bool,
     pub jelly_amount: f32,
     pub power_show_percentage: bool,
@@ -105,6 +106,7 @@ pub struct LucidPrefs {
     pub bar_popup_gap: f32,
     pub bar_popup_notched: bool,
     pub bar_auto_hide: bool,
+    pub bar_dock_same_row: bool,
     pub bar_outline_width: f32,
     pub bar_outline_opacity: f32,
     pub bar_outline_mode: String,
@@ -219,6 +221,7 @@ impl Default for LucidPrefs {
             surface_darkness: -1.0,
             surface_tint: -1.0,
             motion_scale: 1.0,
+            animation_style: "dynamic".to_owned(),
             jelly_motion: false,
             jelly_amount: 0.0,
             power_show_percentage: true,
@@ -253,6 +256,7 @@ impl Default for LucidPrefs {
             bar_popup_gap: 10.0,
             bar_popup_notched: false,
             bar_auto_hide: false,
+            bar_dock_same_row: false,
             bar_outline_width: 0.0,
             bar_outline_opacity: 0.6,
             bar_outline_mode: "auto".to_owned(),
@@ -413,6 +417,7 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
         surface_darkness: get_f32(object, "surfaceDarkness", d.surface_darkness),
         surface_tint: get_f32(object, "surfaceTint", d.surface_tint),
         motion_scale: get_f32(object, "motionScale", d.motion_scale),
+        animation_style: get_string(object, "animationStyle", &d.animation_style),
         jelly_motion: get_bool(object, "jellyMotion", d.jelly_motion),
         jelly_amount: get_f32(object, "jellyAmount", d.jelly_amount),
         power_show_percentage: get_bool(object, "powerShowPercentage", d.power_show_percentage),
@@ -454,6 +459,7 @@ pub fn parse_lucid_prefs(bytes: &[u8]) -> Result<LucidPrefs, LookError> {
         bar_popup_gap: get_f32(object, "barPopupGap", d.bar_popup_gap),
         bar_popup_notched: get_bool(object, "barPopupNotched", d.bar_popup_notched),
         bar_auto_hide: get_bool(object, "barAutoHide", d.bar_auto_hide),
+        bar_dock_same_row: get_bool(object, "barDockSameRow", d.bar_dock_same_row),
         bar_outline_width: get_f32(object, "barOutlineWidth", d.bar_outline_width),
         bar_outline_opacity: get_f32(object, "barOutlineOpacity", d.bar_outline_opacity),
         bar_outline_mode: get_string(object, "barOutlineMode", &d.bar_outline_mode),
@@ -1018,7 +1024,9 @@ pub struct LookConfig {
 
     pub bar_content_scale: f32,
     pub motion_scale: f32,
+    pub animation_style: String,
     pub bar_motion_scale: f32,
+    pub bar_dock_same_row: bool,
     pub jelly_motion: bool,
     pub jelly_amount: f32,
     pub shell_gap: f32,
@@ -1242,7 +1250,11 @@ impl LookConfig {
             corner_scale,
             bar_content_scale,
             motion_scale: finite_or(prefs.motion_scale, 1.0),
+            animation_style: glint::motion::AnimationStyle::from_str_lossy(&prefs.animation_style)
+                .as_str()
+                .to_owned(),
             bar_motion_scale: finite_or(prefs.bar_motion_scale, 1.35),
+            bar_dock_same_row: prefs.bar_dock_same_row,
             jelly_motion: false,
             jelly_amount: 0.0,
             shell_gap: finite_or(prefs.shell_gap, 0.0),
@@ -1386,12 +1398,27 @@ impl LookConfig {
         role.letter_spacing_px()
     }
 
+    pub fn animation_style(&self) -> glint::motion::AnimationStyle {
+        glint::motion::AnimationStyle::from_str_lossy(&self.animation_style)
+    }
+
     pub fn ms(&self, duration_ms: f32) -> f32 {
-        js_round(duration_ms * self.motion_scale * MOTION_BASELINE)
+        js_round(
+            duration_ms
+                * self.motion_scale
+                * MOTION_BASELINE
+                * self.animation_style().duration_scale(),
+        )
     }
 
     pub fn bar_ms(&self, duration_ms: f32) -> f32 {
-        js_round(duration_ms * self.motion_scale * MOTION_BASELINE * self.bar_motion_scale)
+        js_round(
+            duration_ms
+                * self.motion_scale
+                * MOTION_BASELINE
+                * self.bar_motion_scale
+                * self.animation_style().duration_scale(),
+        )
     }
 
     pub fn bar_full(&self) -> bool {
@@ -1492,8 +1519,49 @@ impl LookConfig {
             .max(0.0)
     }
 
+    pub fn bar_dock_same_row(&self) -> bool {
+        self.bar_dock_same_row
+            && self.bar.enabled
+            && self.dock.enabled
+            && self.bar.style == "island"
+    }
+
+    pub fn shared_row_dock_on_top(&self) -> bool {
+        self.bar_dock_same_row() && self.bar.position == "top"
+    }
+
+    fn shared_row_center_px(&self) -> f32 {
+        let base_margin = self.dp(self.bar.top_margin).max(0.0);
+        let bar_strip = self.full_strip_height();
+        let dock_shell = self.dock_shell_height();
+        base_margin + bar_strip.max(dock_shell) * 0.5
+    }
+
+    pub fn shared_row_bar_margin_px(&self) -> f32 {
+        (self.shared_row_center_px() - self.full_strip_height() * 0.5)
+            .max(0.0)
+            .round()
+    }
+
+    pub fn shared_row_dock_margin_px(&self) -> f32 {
+        (self.shared_row_center_px() - self.dock_shell_height() * 0.5)
+            .max(0.0)
+            .round()
+    }
+
+    pub fn shared_row_exclusive_zone_px(&self) -> f32 {
+        if !self.bar.enabled || self.bar.auto_hide || !self.bar.any_module_enabled() {
+            return 0.0;
+        }
+        let bar_strip = self.full_strip_height();
+        let dock_shell = self.dock_shell_height();
+        (self.shared_row_center_px() + bar_strip.max(dock_shell) * 0.5 + self.shell_gap).max(0.0)
+    }
+
     pub fn dock_bottom_margin_px(&self) -> f32 {
-        if self.dock.style == "notch" {
+        if self.bar_dock_same_row() {
+            self.shared_row_dock_margin_px()
+        } else if self.dock.style == "notch" {
             0.0
         } else {
             self.dp(self.dock.bottom_margin)
@@ -1501,7 +1569,9 @@ impl LookConfig {
     }
 
     pub fn bar_top_margin_px(&self) -> f32 {
-        if self.bar.style == "notch" || self.bar.style == "full" {
+        if self.bar_dock_same_row() {
+            self.shared_row_bar_margin_px()
+        } else if self.bar.style == "notch" || self.bar.style == "full" {
             0.0
         } else {
             self.dp(self.bar.top_margin)

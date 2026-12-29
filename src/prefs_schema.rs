@@ -50,6 +50,10 @@ pub enum PrefControl {
         key: &'static str,
         options: &'static [PrefChoice],
     },
+    MultiChoice {
+        key: &'static str,
+        options: &'static [PrefChoice],
+    },
 
     Dropdown {
         key: &'static str,
@@ -208,6 +212,7 @@ impl PrefControl {
         match self {
             Self::Toggle { key }
             | Self::Choice { key, .. }
+            | Self::MultiChoice { key, .. }
             | Self::Dropdown { key, .. }
             | Self::FontChoice { key }
             | Self::Number { key, .. }
@@ -242,6 +247,7 @@ impl PrefControl {
                 CurrentValue::Bool(current_bool_with(look, extra, key).unwrap_or(false))
             }
             Self::Choice { key, .. }
+            | Self::MultiChoice { key, .. }
             | Self::Dropdown { key, .. }
             | Self::FontChoice { key } => {
                 CurrentValue::Choice(current_choice_with(look, extra, key).unwrap_or_default())
@@ -401,6 +407,17 @@ pub fn current_choice_with(
             return numeric_choice_string(value).or_else(|| current_choice(look, key));
         }
     }
+    if let Some(arr) = extra.get(key).and_then(Value::as_array) {
+        let joined: Vec<&str> = arr
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !joined.is_empty() {
+            return Some(joined.join(","));
+        }
+    }
     if !is_look_choice_key(key) {
         if let Some(value) = extra.get(key).and_then(Value::as_str) {
             return Some(value.to_owned());
@@ -445,6 +462,7 @@ fn is_look_choice_key(key: &str) -> bool {
             | "barPosition"
             | "barPanelPlacement"
             | "barOutlineMode"
+            | "animationStyle"
             | "dockStyle"
             | "dockIndicatorMode"
             | "dockHideMode"
@@ -545,6 +563,7 @@ pub fn current_bool(look: &LookConfig, key: &str) -> Option<bool> {
         "launcherPowerChips" => look.launcher.power_chips,
         "barEnabled" => look.bar.enabled,
         "barAutoHide" => look.bar.auto_hide,
+        "barDockSameRow" => look.bar_dock_same_row,
         "barPopupMode" => look.bar.popup_mode,
         "barPopupNotched" => look.bar.popup_notched,
         "barNotchEdge" => look.bar.notch_edge,
@@ -627,6 +646,7 @@ pub fn current_choice(look: &LookConfig, key: &str) -> Option<String> {
         }
         .to_owned(),
         "barOutlineMode" => look.bar.outline_mode.clone(),
+        "animationStyle" => look.animation_style.clone(),
         "dockIndicatorMode" => look.dock.indicator_mode.clone(),
         "dockStyle" => look.dock.style.clone(),
         "dockVisualiserDensity" => look.dock.visualiser.density.clone(),
@@ -1239,6 +1259,17 @@ const DOCK_STYLE_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
+        title: "Share row with bar",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "barDockSameRow",
+        },
+        gate: Some(PrefGate::Is {
+            key: "barStyle",
+            value: "island",
+        }),
+    },
+    PrefRow {
         title: "Auto-hide",
         description: "",
         control: PrefControl::Choice {
@@ -1623,6 +1654,17 @@ const BAR_GENERAL_ROWS: &[PrefRow] = &[
             ],
         },
         gate: None,
+    },
+    PrefRow {
+        title: "Share row with dock",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "barDockSameRow",
+        },
+        gate: Some(PrefGate::Is {
+            key: "barStyle",
+            value: "island",
+        }),
     },
     PrefRow {
         title: "Auto-hide",
@@ -2542,6 +2584,28 @@ const APPEARANCE_SIZE_MOTION_ROWS: &[PrefRow] = &[
             step: 1.0,
             suffix: " px",
             decimals: 0,
+        },
+        gate: None,
+    },
+    PrefRow {
+        title: "Animation style",
+        description: "",
+        control: PrefControl::Choice {
+            key: "animationStyle",
+            options: &[
+                PrefChoice {
+                    value: "dynamic",
+                    label: "Dynamic",
+                },
+                PrefChoice {
+                    value: "regular",
+                    label: "Regular",
+                },
+                PrefChoice {
+                    value: "fluent",
+                    label: "Fluent",
+                },
+            ],
         },
         gate: None,
     },
