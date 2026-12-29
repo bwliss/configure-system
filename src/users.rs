@@ -170,6 +170,19 @@ pub fn list_shells() -> Vec<String> {
 }
 
 pub fn avatar_for(name: &str, home: &str) -> Option<String> {
+    if !name.is_empty() {
+        let user_meta = format!("/var/lib/AccountsService/users/{name}");
+        if let Ok(text) = fs::read_to_string(&user_meta) {
+            for line in text.lines() {
+                if let Some(icon) = line.trim().strip_prefix("Icon=") {
+                    let icon = icon.trim();
+                    if !icon.is_empty() && Path::new(icon).is_file() {
+                        return Some(icon.to_owned());
+                    }
+                }
+            }
+        }
+    }
     let candidates = [
         format!("/var/lib/AccountsService/icons/{name}"),
         format!("{home}/.face"),

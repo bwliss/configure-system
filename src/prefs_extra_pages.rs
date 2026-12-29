@@ -186,6 +186,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
 pub fn default_choice(key: &str) -> Option<&'static str> {
     Some(match key {
         "themeId" => "matugen",
+        "animationStyle" => "dynamic",
         "colorMode" => "dark",
         "wallTransType" => "fade",
         "wallTransitions" => "material-shape,magic,fade,dissolve,ripple,peel,pixelate,stripes,wipe,grow",
@@ -2002,84 +2003,13 @@ const USER_ROWS: &[PrefRow] = &[
     toggle_row!("Guest session", "usersGuest"),
 ];
 
-const USER_PROFILE_ROWS: &[PrefRow] = &[
-    action_row!("Profile picture", "usersPickAvatar", "Choose"),
-    action_row!("Remove profile picture", "usersClearAvatar", "Remove"),
-    action_row!("Edit profile", "usersEditProfile", "Edit"),
-];
-
-const USER_ACCOUNT_ROWS: &[PrefRow] = &[
-    choice_row!(
-        "Account type",
-        "usersAccountType",
-        &[
-            PrefChoice {
-                value: "standard",
-                label: "Standard",
-            },
-            PrefChoice {
-                value: "admin",
-                label: "Administrator",
-            },
-        ]
-    ),
-    choice_row!(
-        "Login shell",
-        "usersLoginShell",
-        &[
-            PrefChoice {
-                value: "/usr/bin/bash",
-                label: "bash",
-            },
-            PrefChoice {
-                value: "/usr/bin/zsh",
-                label: "zsh",
-            },
-            PrefChoice {
-                value: "/usr/bin/fish",
-                label: "fish",
-            },
-            PrefChoice {
-                value: "/usr/bin/sh",
-                label: "sh",
-            },
-        ]
-    ),
-    choice_row!(
-        "Password mode",
-        "usersPasswordMode",
-        &[
-            PrefChoice {
-                value: "regular",
-                label: "Regular",
-            },
-            PrefChoice {
-                value: "set_at_login",
-                label: "Set at login",
-            },
-            PrefChoice {
-                value: "none",
-                label: "None",
-            },
-        ]
-    ),
-    toggle_row!("Lock account", "usersLocked"),
-    action_row!("Change password", "usersChangePassword", "Change"),
-    action_row!("Add account", "usersAddAccount", "Add"),
-    action_row!("Remove account", "usersDeleteAccount", "Remove"),
-];
-
 pub static USERS_PAGE: PrefPage = PrefPage {
     slug: "users",
     title: "Users & Accounts",
-    blurb: "Accounts, avatars and login options.",
+    blurb: "Manage your account, avatar, shell and login options.",
     group: "ACCOUNT",
     icon: "account_circle",
-    sections: &[
-        PrefSection::list("Login options", USER_ROWS),
-        PrefSection::list("Profile", USER_PROFILE_ROWS),
-        PrefSection::list("Account & security", USER_ACCOUNT_ROWS),
-    ],
+    sections: &[PrefSection::list("Login options", USER_ROWS)],
 };
 
 const AUDIO_ROWS: &[PrefRow] = &[

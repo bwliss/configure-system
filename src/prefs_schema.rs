@@ -462,6 +462,7 @@ fn is_look_choice_key(key: &str) -> bool {
             | "barPosition"
             | "barPanelPlacement"
             | "barOutlineMode"
+            | "animationStyle"
             | "dockStyle"
             | "dockIndicatorMode"
             | "dockHideMode"
@@ -562,6 +563,7 @@ pub fn current_bool(look: &LookConfig, key: &str) -> Option<bool> {
         "launcherPowerChips" => look.launcher.power_chips,
         "barEnabled" => look.bar.enabled,
         "barAutoHide" => look.bar.auto_hide,
+        "barDockSameRow" => look.bar_dock_same_row,
         "barPopupMode" => look.bar.popup_mode,
         "barPopupNotched" => look.bar.popup_notched,
         "barNotchEdge" => look.bar.notch_edge,
@@ -644,6 +646,7 @@ pub fn current_choice(look: &LookConfig, key: &str) -> Option<String> {
         }
         .to_owned(),
         "barOutlineMode" => look.bar.outline_mode.clone(),
+        "animationStyle" => look.animation_style.clone(),
         "dockIndicatorMode" => look.dock.indicator_mode.clone(),
         "dockStyle" => look.dock.style.clone(),
         "dockVisualiserDensity" => look.dock.visualiser.density.clone(),
@@ -1256,6 +1259,17 @@ const DOCK_STYLE_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
+        title: "Share row with bar",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "barDockSameRow",
+        },
+        gate: Some(PrefGate::Is {
+            key: "barStyle",
+            value: "island",
+        }),
+    },
+    PrefRow {
         title: "Auto-hide",
         description: "",
         control: PrefControl::Choice {
@@ -1640,6 +1654,17 @@ const BAR_GENERAL_ROWS: &[PrefRow] = &[
             ],
         },
         gate: None,
+    },
+    PrefRow {
+        title: "Share row with dock",
+        description: "",
+        control: PrefControl::Toggle {
+            key: "barDockSameRow",
+        },
+        gate: Some(PrefGate::Is {
+            key: "barStyle",
+            value: "island",
+        }),
     },
     PrefRow {
         title: "Auto-hide",
@@ -2559,6 +2584,28 @@ const APPEARANCE_SIZE_MOTION_ROWS: &[PrefRow] = &[
             step: 1.0,
             suffix: " px",
             decimals: 0,
+        },
+        gate: None,
+    },
+    PrefRow {
+        title: "Animation style",
+        description: "",
+        control: PrefControl::Choice {
+            key: "animationStyle",
+            options: &[
+                PrefChoice {
+                    value: "dynamic",
+                    label: "Dynamic",
+                },
+                PrefChoice {
+                    value: "regular",
+                    label: "Regular",
+                },
+                PrefChoice {
+                    value: "fluent",
+                    label: "Fluent",
+                },
+            ],
         },
         gate: None,
     },
