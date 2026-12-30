@@ -816,6 +816,7 @@ fn redundant_subtitles_are_removed_from_control_rows() {
                     | "Front speed"
                     | "Back delay"
                     | "Dock pull"
+                    | "Animation length"
                     | "Curve bend"
                     | "End fade"
                     | "Grace period"
