@@ -474,7 +474,7 @@ pub fn generate_for_wallpaper(
 
 /// Mirror the active wallpaper, Material palette, and look prefs for bwliss-greeter.
 pub fn sync_greeter_state(cache: &Path, wallpaper: &Path, mode: &str) {
-    let palette: serde_json::Value = fs::read(cache.join("matugen.json"))
+    let palette: serde_json::Value = fs::read(cache.join("bwliss").join("matugen.json"))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or(serde_json::Value::Null);
@@ -515,7 +515,9 @@ pub fn sync_greeter_state(cache: &Path, wallpaper: &Path, mode: &str) {
     let Ok(bytes) = serde_json::to_vec_pretty(&sys_payload) else {
         return;
     };
-    let _ = fs::write(cache.join("greeter-sync.json"), &bytes);
+    let user_cache = cache.join("bwliss");
+    let _ = fs::create_dir_all(&user_cache);
+    let _ = fs::write(user_cache.join("greeter-sync.json"), &bytes);
     if sys_dir.is_dir() {
         let out = sys_dir.join("sync.json");
         let _ = fs::write(&out, &bytes);
