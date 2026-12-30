@@ -160,7 +160,7 @@ pub fn default_bool(key: &str) -> Option<bool> {
         | "windowFollowMouse" => true,
         "startupEnabled" => true,
         "startupXdg" => true,
-        "startupBackground" => false,
+        "startupBackground" | "processIsolation" => false,
         "startupShowEnv" => true,
         "storageWarnLow" | "storageTrimWeekly" => true,
         "storageAutoTrash" => false,
@@ -2440,8 +2440,20 @@ pub static STARTUP_PAGE: PrefPage = PrefPage {
     blurb: "Apps and session settings loaded at login.",
     group: "SYSTEM",
     icon: "start",
-    sections: &[PrefSection::list("Login apps", STARTUP_ROWS)],
+    sections: &[
+        PrefSection::list("Login apps", STARTUP_ROWS),
+        PrefSection::list("Stability", STABILITY_ROWS),
+    ],
 };
+
+const STABILITY_ROWS: &[PrefRow] = &[PrefRow {
+    title: "Separate processes",
+    description: "Runs each part of Bwliss on its own, so one crash can't take down the rest. Uses more memory. Applies after you log in again.",
+    control: PrefControl::Toggle {
+        key: "processIsolation",
+    },
+    gate: None,
+}];
 
 const STORAGE_ROWS: &[PrefRow] = &[
     toggle_row!("Low space warning", "storageWarnLow"),

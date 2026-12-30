@@ -819,6 +819,7 @@ fn redundant_subtitles_are_removed_from_control_rows() {
                     | "Curve bend"
                     | "End fade"
                     | "Grace period"
+                    | "Separate processes"
                     | "Warning threshold" => assert!(
                         !row.description.is_empty(),
                         "{} needs its help line",

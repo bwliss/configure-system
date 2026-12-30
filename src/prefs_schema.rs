@@ -3158,7 +3158,7 @@ fn page_keywords(slug: &str) -> &'static str {
         "displays" | "monitors" => "monitor monitors screen resolution refresh rate scale arrange mirror vrr hdr displays",
         "sound" | "audio" => "audio volume speakers headphones microphone balance visualiser system sounds",
         "network" => "internet ethernet wired wireless wifi hotspot vpn connectivity bluetooth pair devices headphones adapter discoverable kde connect phone android clipboard notifications remote",
-        "startup" => "autostart login boot launch run xdg environment variables",
+        "startup" => "autostart login boot launch run xdg environment variables separate processes isolation crash stability",
         "notifications" => "popups toasts do not disturb dnd quiet hours sound muted history",
         "power" => "battery profile suspend sleep brightness performance saver idle lock dim screen off timeout hypridle keep awake daemon lockscreen password unlock media notifications blur",
         "datetime" => "clock timezone time zone units metric imperial celsius fahrenheit world timer pomodoro 24 hour date format",
