@@ -1885,8 +1885,8 @@ const BAR_LAYOUT_ROWS: &[PrefRow] = &[
         gate: None,
     },
     PrefRow {
-        title: "Animation speed",
-        description: "",
+        title: "Animation length",
+        description: "Higher is slower.",
         control: PrefControl::Number {
             key: "barMotionScale",
             min: 0.0,
@@ -2605,13 +2605,17 @@ const APPEARANCE_SIZE_MOTION_ROWS: &[PrefRow] = &[
                     value: "fluent",
                     label: "Fluent",
                 },
+                PrefChoice {
+                    value: "fluid",
+                    label: "Fluid (iOS)",
+                },
             ],
         },
         gate: None,
     },
     PrefRow {
-        title: "Animation speed",
-        description: "",
+        title: "Animation length",
+        description: "Higher is slower. 0x turns animations off.",
         control: PrefControl::Number {
             key: "motionScale",
             min: 0.0,

@@ -1032,6 +1032,67 @@ pub fn seed_live_defaults(home: &Path, extra: &mut Map<String, Value>) {
     }
 }
 
+/// One of KitWM's animations as a spring: the curve, and how long it runs.
+struct WindowSpring {
+    curve: Value,
+    ms: i64,
+}
+
+impl WindowSpring {
+    /// `pace` stretches time: 2.0 takes twice as long.
+    fn new(damping: f32, stiffness: f32, pace: f32) -> Self {
+        let params = glint::motion::SpringParams::from_m3(glint::motion::SpringSpec {
+            damping,
+            stiffness: stiffness / (pace * pace),
+        });
+        Self {
+            curve: EasingValue::Spring {
+                stiffness: params.stiffness,
+                damping: params.damping,
+                mass: params.mass,
+            }
+            .to_kit_value(),
+            // KitWM keeps drawing for this long, so it has to cover the whole settle.
+            ms: (params.settle_secs() * 1000.0).ceil() as i64,
+        }
+    }
+}
+
+/// The springs the Fluid animation style gives windows and workspaces.
+struct FluidMotion {
+    open: WindowSpring,
+    close: WindowSpring,
+    maximize: WindowSpring,
+    movement: WindowSpring,
+    fade_in: WindowSpring,
+    fade_out: WindowSpring,
+    workspace: WindowSpring,
+}
+
+impl FluidMotion {
+    /// `None` when another style is chosen or animations are off.
+    fn for_preferences(extra: &Map<String, Value>, look: &LookConfig) -> Option<Self> {
+        if look.animation_style() != glint::motion::AnimationStyle::Fluid
+            || extra_bool(extra, "windowAnimations") == Some(false)
+            || look.motion_scale <= 0.01
+        {
+            return None;
+        }
+        // The shell shortens its timed animations by the same factor, but springs carry their
+        // own pace. The root keeps the slider meaningful without making 0.5x a blink.
+        let pace = look.motion_scale.clamp(0.1, 2.0).sqrt();
+        Some(Self {
+            open: WindowSpring::new(0.78, 190.0, pace),
+            close: WindowSpring::new(1.0, 260.0, pace),
+            maximize: WindowSpring::new(0.86, 260.0, pace),
+            movement: WindowSpring::new(0.84, 170.0, pace),
+            fade_in: WindowSpring::new(1.0, 300.0, pace),
+            fade_out: WindowSpring::new(1.0, 280.0, pace),
+            workspace: WindowSpring::new(0.92, 230.0, pace),
+        })
+    }
+}
+
 fn is_titlebar_key(key: &str) -> bool {
     key.starts_with("titlebar") || key.starts_with("genie")
 }
@@ -1040,7 +1101,9 @@ fn is_kit_managed_key(key: &str) -> bool {
     is_titlebar_key(key)
         || matches!(
             key,
-            "windowGapsIn"
+            "animationStyle"
+                | "motionScale"
+                | "windowGapsIn"
                 | "windowGapsOut"
                 | "windowBorderSize"
                 | "windowRounding"
@@ -1113,7 +1176,7 @@ fn is_kit_managed_key(key: &str) -> bool {
 
 pub fn render_overrides(
     extra: &Map<String, Value>,
-    _look: &LookConfig,
+    look: &LookConfig,
     titlebar: &TitlebarState,
     palette: &ThemePalette,
     emit_titlebar: bool,
@@ -1321,7 +1384,24 @@ pub fn render_overrides(
         None => {}
     }
 
-    if extra_bool(extra, "windowAnimations") != Some(false) {
+    let fluid = FluidMotion::for_preferences(extra, look);
+    if let Some(fluid) = &fluid {
+        for (ms_key, curve_key, spring) in [
+            ("open_ms", "open_curve", &fluid.open),
+            ("close_ms", "close_curve", &fluid.close),
+            ("maximize_ms", "maximize_curve", &fluid.maximize),
+            ("move_ms", "move_curve", &fluid.movement),
+            ("fade_in_ms", "fade_in_curve", &fluid.fade_in),
+            ("fade_out_ms", "fade_out_curve", &fluid.fade_out),
+        ] {
+            effects.push((ms_key.into(), Value::from(spring.ms)));
+            effects.push((curve_key.into(), spring.curve.clone()));
+        }
+        effects.push(("open_zoom".into(), Value::from(0.72)));
+        effects.push(("close_zoom".into(), Value::from(0.72)));
+        effects.push(("fade_in_begin".into(), Value::from(0.0)));
+        effects.push(("fade_out_begin".into(), Value::from(1.0)));
+    } else if extra_bool(extra, "windowAnimations") != Some(false) {
         for (key, kit_key) in [
             ("animOpenEasing", "open_curve"),
             ("animCloseEasing", "close_curve"),
@@ -1417,13 +1497,16 @@ pub fn render_overrides(
         };
         workspaces.push(("transition".into(), Value::String(transition)));
     }
-    if let Some(value) = extra_number(extra, "workspaceTransitionMs") {
+    if let Some(fluid) = &fluid {
+        workspaces.push(("duration".into(), Value::from(fluid.workspace.ms)));
+        workspaces.push(("curve".into(), fluid.workspace.curve.clone()));
+    } else if let Some(value) = extra_number(extra, "workspaceTransitionMs") {
         workspaces.push((
             "duration".into(),
             Value::from(value.round().clamp(0.0, 60_000.0) as i64),
         ));
     }
-    if extra_bool(extra, "windowAnimations") != Some(false) {
+    if fluid.is_none() && extra_bool(extra, "windowAnimations") != Some(false) {
         if let Some(value) = extra_easing(extra, "workspaceEasing") {
             workspaces.push(("curve".into(), value.to_kit_value()));
         }
@@ -2032,6 +2115,37 @@ mod tests {
         assert!(rendered.contains("kit.genie("));
         assert!(rendered.contains("kit.ui("));
         assert!(rendered.contains("genie_enabled=True"));
+    }
+
+    #[test]
+    fn fluid_style_drives_windows_with_springs() {
+        let extra: Map<String, Value> = serde_json::from_value(json!({
+            "animOpenEasing": "curve:0.04,1.17,0.1,1.2",
+            "workspaceTransitionMs": 180.0,
+        }))
+        .unwrap();
+        let state = TitlebarState::default();
+        let mut look = LookConfig::default();
+        let render = |extra: &Map<String, Value>, look: &LookConfig| {
+            render_overrides(extra, look, &state, &sample_palette(), false)
+        };
+        assert!(render(&extra, &look).contains("open_curve=[0.04, 1.17, 0.1, 1.2]"));
+
+        look.animation_style = "fluid".into();
+        let fluid = render(&extra, &look);
+        assert!(fluid.contains("open_curve={"), "{fluid}");
+        assert!(fluid.contains("\"stiffness\""), "{fluid}");
+        assert!(!fluid.contains("1.17"), "{fluid}");
+        assert!(!fluid.contains("duration=180"), "{fluid}");
+
+        look.motion_scale = 0.0;
+        assert!(!render(&extra, &look).contains("stiffness"));
+        look.motion_scale = 1.0;
+        let mut off = extra.clone();
+        off.insert("windowAnimations".into(), json!(false));
+        let off = render(&off, &look);
+        assert!(off.contains("open_ms=0"), "{off}");
+        assert!(!off.contains("stiffness"), "{off}");
     }
 
     #[test]
