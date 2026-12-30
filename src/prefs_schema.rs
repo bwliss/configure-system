@@ -480,6 +480,7 @@ fn is_look_choice_key(key: &str) -> bool {
             | "launcherWidth"
             | "launcherDensity"
             | "launcherSearchPosition"
+            | "launcherPosition"
             | "fontFamily"
             | "envDocumentFont"
             | "envMonoFont"
@@ -673,6 +674,7 @@ pub fn current_choice(look: &LookConfig, key: &str) -> Option<String> {
         "launcherWidth" => look.launcher.width.clone(),
         "launcherDensity" => look.launcher.density.clone(),
         "launcherSearchPosition" => look.launcher.search_position.clone(),
+        "launcherPosition" => look.launcher.position.clone(),
         "fontFamily" => look.font_family.clone(),
         "envDocumentFont" => look.document_font.clone(),
         "envMonoFont" => look.mono_font.clone(),
@@ -2675,6 +2677,24 @@ pub const APPEARANCE_PAGE: PrefPage = PrefPage {
 
 const LAUNCHER_PANEL_ROWS: &[PrefRow] = &[
     PrefRow {
+        title: "Opens",
+        description: "",
+        control: PrefControl::Choice {
+            key: "launcherPosition",
+            options: &[
+                PrefChoice {
+                    value: "center",
+                    label: "In the centre",
+                },
+                PrefChoice {
+                    value: "logo",
+                    label: "At the logo",
+                },
+            ],
+        },
+        gate: None,
+    },
+    PrefRow {
         title: "Search bar",
         description: "",
         control: PrefControl::Choice {
@@ -3151,7 +3171,7 @@ fn page_keywords(slug: &str) -> &'static str {
         "osd" => "osd on-screen display popup popups volume brightness hud pill notch island",
         "bar" => "panel status tray top bottom position edge style mode island islands notch notches full flush auto-hide popup modules clock media workspaces outline",
         "dock" => "taskbar pinned style mode island islands notch notches split hide magnify tooltips icons magnification",
-        "launcher" => "app menu start spotlight results width density search calculator",
+        "launcher" => "app menu start spotlight results width density search calculator position logo centre",
         "widgets" => "desktop icons home trash drop copy move cards presets panel snap pin",
         "windows" => "gaps border rounding corner shadow dim tiling layout dwindle master focus mouse resize snap animations easing curve spring bezier workspace switching count transition slide fade",
         "titlebar" => "title bar window decoration traffic lights close minimize maximize icon drag height radius outline opacity context menu right click wine popup hover pill submenu font family variable axis wght rond opsz genie animation restore dock funnel duration fold unfold curvature",
